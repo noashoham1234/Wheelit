@@ -1,6 +1,8 @@
 # Local development database for Wheelit.
 # Start: docker compose up -d   ·   Stop: docker compose stop
 # Credentials come from the root .env file (create it with: npm run setup:env).
+# The project name is FIXED (not taken from the folder name), so renaming the folder keeps the
+# same containers, volume and database. Never change it – a new name means a new, empty database.
 name: galgalook
 
 services:

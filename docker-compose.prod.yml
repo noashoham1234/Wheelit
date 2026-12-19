@@ -4,6 +4,8 @@
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 #
 # (The local development database is docker-compose.yml – a different file and different data.)
+# The project name is FIXED (not taken from the folder name), so renaming the folder keeps the same
+# volumes and data. Never change it – a new name means new, empty volumes.
 name: galgalook-prod
 
 services:
