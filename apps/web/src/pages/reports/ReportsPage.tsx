@@ -24,6 +24,7 @@ import { useToast } from '../../components/toast-context.ts';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
 import { ReportDocument } from './ReportDocument.tsx';
 import { ReportPrint } from './ReportPrint.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 /** The quarter we are in (Israel time is close enough for a default). */
 function currentQuarter(now = new Date()): ReportPeriod {
@@ -105,7 +106,7 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="דוחות" />
+      <PageHeader title={SCREENS.reports.label} />
       <section className={`${cardClass} mb-6 space-y-5 p-4 sm:p-6`} aria-label="בחירת דוח" data-report-choice>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
           <Field label="דוח" hint={REPORT_DESCRIPTIONS[choice.kind]}>

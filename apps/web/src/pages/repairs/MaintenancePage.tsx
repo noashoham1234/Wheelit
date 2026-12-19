@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.ts
 import { buttonClass, cardClass } from '../../components/ui.ts';
 import { useBackFromRepair } from './useBackFromRepair.tsx';
 import { repairDaysText } from './repairText.ts';
+import { SCREENS } from '../../app/screens.ts';
 
 /**
  * "תחזוקה" (4R-d: a simple list, also on phones): the chairs in repair now, the oldest first –
@@ -21,7 +22,7 @@ export function MaintenancePage() {
 
   return (
     <>
-      <PageHeader title="תחזוקה" />
+      <PageHeader title={SCREENS.maintenance.label} />
       <section className={cardClass} aria-label="כיסאות בתיקון">
         {repairs.isPending ? (
           <LoadingState label="טוען…" />

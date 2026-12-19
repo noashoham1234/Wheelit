@@ -6,6 +6,7 @@ import { DEFAULT_QR_TEMPLATE_ID } from '../../labels/qrLabels.ts';
 import { NameLabelsSection } from './NameLabelsSection.tsx';
 import { QrLabelsSection } from './QrLabelsSection.tsx';
 import { LabelsStart } from './LabelsStart.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 /**
  * "הדפסת מדבקות". The address holds the choice, so it survives a refresh:
@@ -40,7 +41,7 @@ export function LabelsPage() {
   if (patientIds.length === 0 && ids.length === 0 && !manualMode && manual.length === 0) {
     return (
       <>
-        <PageHeader title="הדפסת מדבקות" />
+        <PageHeader title={SCREENS.labels.label} />
         <LabelsStart
           onPatients={(chosen) => update((p) => p.set('patients', chosen.join(',')))}
           onChairs={(chosen) => update((p) => p.set('chairs', chosen.join(',')))}
@@ -56,7 +57,7 @@ export function LabelsPage() {
   if (patientIds.length > 0 || manualMode || manual.length > 0) {
     return (
       <>
-        <PageHeader title="הדפסת מדבקות" />
+        <PageHeader title={SCREENS.labels.label} />
         <NameLabelsSection
           ids={patientIds}
           onRemove={(id) => update((p) => p.set('patients', patientIds.filter((x) => x !== id).join(',')))}
@@ -69,7 +70,7 @@ export function LabelsPage() {
 
   return (
     <>
-      <PageHeader title="הדפסת מדבקות" />
+      <PageHeader title={SCREENS.labels.label} />
       <QrLabelsSection
         ids={ids}
         templateId={templateId}

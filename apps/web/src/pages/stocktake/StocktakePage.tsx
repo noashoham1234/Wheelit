@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useCan } from '../../auth/useCan.ts';
 import { HeaderAction, PageHeader } from '../../components/PageHeader.tsx';
 import { StocktakeList } from './StocktakeList.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 /**
  * "ספירת מלאי" (Phase 5d): the open stocktakes and the history, on phones and computers – for
@@ -13,7 +14,7 @@ export function StocktakePage() {
   return (
     <>
       <PageHeader
-        title="ספירת מלאי"
+        title={SCREENS.stocktake.label}
         mainAction={canManage ? <HeaderAction label="ספירה חדשה" onClick={() => setCreating(true)} /> : null}
       />
       <StocktakeList creating={creating} setCreating={setCreating} />

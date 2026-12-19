@@ -21,6 +21,7 @@ import { PatientSearchResults } from './PatientSearchResults.tsx';
 import { useToast } from '../../components/toast-context.ts';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
 import { useFocusFirstError } from '../../lib/focusError.ts';
+import { SCREENS } from '../../app/screens.ts';
 
 type Kind = 'departments' | 'storage';
 type Editing = { kind: Kind; id?: string; name?: string; floor?: string | null; color?: string } | null;
@@ -240,7 +241,7 @@ export function LocationsPage() {
 
   return (
     <>
-      <PageHeader title="מחלקות" />
+      <PageHeader title={SCREENS.locations.label} />
       <SearchField
         id="patient-search"
         label="חיפוש מטופל/ת"

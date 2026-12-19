@@ -8,6 +8,7 @@ import { scannerErrorMessages } from './scannerMessages.ts';
 import { Field } from '../../components/Field.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
+import { SCREENS } from '../../app/screens.ts';
 
 
 
@@ -78,7 +79,7 @@ function CameraScan() {
 
   return (
     <>
-      <PageHeader title="סריקת ברקוד" />
+      <PageHeader title={SCREENS.scan.label} />
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={`${cardClass} p-4 sm:p-6`} aria-labelledby="scan-camera-title">
           <h2 id="scan-camera-title" className="mb-3 flex items-center gap-2 text-lg font-bold text-navy-950">

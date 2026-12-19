@@ -109,7 +109,7 @@ describe('AppShell', () => {
     setAuthStateForTests({ status: 'authenticated', user: { ...manager, role: 'management' } });
     view = renderShell();
     nav = screen.getByRole('navigation', { name: 'ניווט ראשי' });
-    expect(names(nav)).toEqual(['לוח בקרה', 'פניות לפיזיותרפיה', 'הוספת כיסאות', 'כיסאות גלגלים', 'מחלקות', 'דוחות', 'משתמשים', 'הגדרות מוסד']);
+    expect(names(nav)).toEqual(['לוח בקרה', 'פניות לפיזיותרפיה', 'הוספת כיסאות', 'כיסאות גלגלים', 'מחלקות', 'דוחות', 'ניהול משתמשים', 'הגדרות מוסד']);
     expect(groups(nav)).toEqual(['ראשי', 'כלים', 'ניהול']);
     // The phone bottom bar (2026-12-15): three of them after "תפריט"; "מחלקות" is in the menu.
     const bar = screen.getByRole('navigation', { name: 'ניווט מהיר' });

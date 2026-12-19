@@ -14,6 +14,7 @@ import { formatRelative } from '../lib/format.ts';
 import { AttentionList } from './dashboard/AttentionList.tsx';
 import { DepartmentModelChart } from './dashboard/DepartmentModelChart.tsx';
 import { FreeStockTable } from './dashboard/FreeStockTable.tsx';
+import { SCREENS } from '../app/screens.ts';
 
 const statusCardStyle: Record<WheelchairStatus, string> = {
   available: 'border-s-teal-600',
@@ -101,7 +102,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="לוח בקרה" />
+      <PageHeader title={SCREENS.dashboard.label} />
 
       {isPending ? (
         <LoadingState />

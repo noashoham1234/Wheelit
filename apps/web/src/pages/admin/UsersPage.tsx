@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/format.ts';
 import { describeAuditEntry, describeChanges } from '../../lib/userAudit.ts';
 import { ApiError } from '../../api/http.ts';
 import { AddUserDialog, EditUserDialog, TemporaryPasswordDialog } from './UserDialogs.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 type Tab = 'users' | 'audit';
 
@@ -347,7 +348,7 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
-        title="ניהול משתמשים"
+        title={SCREENS.users.label}
         mainAction={
           <HeaderAction
             label="הוספת משתמש"

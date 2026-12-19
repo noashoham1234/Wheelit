@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States.ts
 import { useToast } from '../../components/toast-context.ts';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
 import { focusFirstError } from '../../lib/focusError.ts';
+import { SCREENS } from '../../app/screens.ts';
 
 /** Add (no row) or rename (row) an accessory. */
 function AccessoryDialog({ row, onClose }: { row: AccessoryRow | null; onClose: () => void }) {
@@ -96,7 +97,7 @@ export function AccessoriesPage() {
   return (
     <>
       <PageHeader
-        title="ציוד נלווה"
+        title={SCREENS.accessories.label}
         mainAction={canManage ? <HeaderAction label="הוספת ציוד" onClick={() => setEditing('new')} /> : null}
       />
       <section className={cardClass} aria-label="רשימת הציוד הנלווה">

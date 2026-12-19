@@ -8,6 +8,7 @@ import { HeaderAction, PageHeader } from '../../components/PageHeader.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { cardClass } from '../../components/ui.ts';
 import { RequestDialog, RequestRow, RequestStatusTag } from './RequestParts.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 type Tab = 'active' | 'history';
 
@@ -105,7 +106,7 @@ export function RequestsPage() {
   return (
     <>
       <PageHeader
-        title="בקשות לכיסאות"
+        title={SCREENS.requests.label}
         mainAction={canCreate ? <HeaderAction label="בקשה חדשה" onClick={() => setCreating(true)} /> : null}
       />
       <div role="tablist" aria-label="בקשות לכיסאות" className="mb-5 flex gap-2 border-b border-navy-100">

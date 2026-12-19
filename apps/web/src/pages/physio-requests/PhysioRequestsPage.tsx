@@ -10,6 +10,7 @@ import { HeaderAction, PageHeader } from '../../components/PageHeader.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { cardClass, inputClass } from '../../components/ui.ts';
 import { PhysioRequestRow, PhysioRequestWindow, SendPhysioRequestDialog } from './PhysioRequestParts.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 type Tab = 'open' | 'done';
 
@@ -138,7 +139,7 @@ export function PhysioRequestsPage() {
 
   return (
     <>
-      <PageHeader title="פניות לפיזיותרפיה" mainAction={canSend ? <HeaderAction label="פנייה חדשה" onClick={() => setSending(true)} /> : null} />
+      <PageHeader title={SCREENS.physioRequests.label} mainAction={canSend ? <HeaderAction label="פנייה חדשה" onClick={() => setSending(true)} /> : null} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div role="tablist" aria-label="פניות לפיזיותרפיה" className="flex gap-2 border-b border-navy-100">
           {tabs.map((t) => (

@@ -19,6 +19,7 @@ import { useToast } from '../../components/toast-context.ts';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
 import { NAME_LABEL, nameLabelItems } from '../../labels/nameLabels.ts';
 import { PagePreview } from '../../labels/PagePreview.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 /** A fictional patient, only for the preview. */
 const SAMPLE: NameLabelPatient = {
@@ -331,7 +332,7 @@ export function InstitutionSettingsPage() {
   const settings = useInstitutionSettings();
   return (
     <>
-      <PageHeader title="הגדרות מוסד" />
+      <PageHeader title={SCREENS.institution.label} />
       {settings.isPending ? (
         <LoadingState />
       ) : settings.isError ? (

@@ -16,7 +16,8 @@ test('management: the dashboard first, its own menu order, no "ספירת מלא
   // The dashboard of "מנהל/ת מוסד" (2026-12-17): five numbers that add up, the two request cards, two charts.
   const number = async (label: string) => Number(await page.locator(`[data-number-card="${label}"] [data-number]`).textContent());
   await expect(page.locator('[data-management-dashboard]')).toBeVisible();
-  await expect(page.locator('[data-page-header]')).toContainText('תמונת מצב · נכון ל');
+  // No "תמונת מצב · נכון ל…" line – the dashboard is always up to date (user, 2026-12-19).
+  await expect(page.locator('[data-page-header]')).not.toContainText('תמונת מצב');
   await expect(page.locator('[data-view-only]')).toHaveCount(0);
   expect((await number('בשימוש')) + (await number('פנויים')) + (await number('בתיקון'))).toBe(await number('כיסאות במוסד'));
   expect(await number('כיסאות פרטיים')).toBeLessThanOrEqual(await number('כיסאות במוסד'));

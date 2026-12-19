@@ -12,8 +12,8 @@ import { useManagementDashboard } from '../../api/hooks.ts';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { ErrorState, LoadingState } from '../../components/States.tsx';
 import { buttonClass, cardClass } from '../../components/ui.ts';
-import { formatDate } from '../../lib/format.ts';
 import { SendPhysioRequestDialog } from '../physio-requests/PhysioRequestParts.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 /** How many chair requests are shown before "הצגת כל הבקשות". */
 const REQUESTS_SHOWN = 5;
@@ -297,12 +297,7 @@ export function ManagementDashboardPage() {
   return (
     <>
       <PageHeader
-        title="לוח בקרה"
-        description={
-          <>
-            תמונת מצב · נכון ל־<span className="ltr-nums">{formatDate(new Date())}</span>
-          </>
-        }
+        title={SCREENS.dashboard.label}
         actions={
           senior ? (
             <p className="flex items-center gap-2 rounded-lg bg-navy-100 px-3 py-2 text-sm text-navy-900" data-view-only>

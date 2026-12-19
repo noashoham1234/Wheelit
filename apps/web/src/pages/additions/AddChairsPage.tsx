@@ -26,6 +26,7 @@ import { ChairImportDialog } from './ChairImportDialog.tsx';
 import { RequestChoice } from './RequestChoice.tsx';
 import { ReceiptFilledBanner, ReceiptKeptNote, ReceiptScanButton } from './ScanParts.tsx';
 import { AppSelect } from '../../components/AppSelect.tsx';
+import { SCREENS } from '../../app/screens.ts';
 
 type Errors = Record<string, string>;
 const toErrors = (issues: ReadonlyArray<{ path: string | ReadonlyArray<PropertyKey>; message: string }>): Errors => {
@@ -199,7 +200,7 @@ export function AddChairsPage() {
 
   return (
     <>
-      <PageHeader title="הוספת כיסאות" />
+      <PageHeader title={SCREENS.addChairs.label} />
       <section aria-label="איך מוסיפים" className="mb-6 space-y-3">
         <div className={`grid gap-3 ${reading ? 'md:grid-cols-3' : 'md:grid-cols-2'}`} data-addition-ways>
           <WayCard icon={<PenLine aria-hidden="true" className="size-8 shrink-0 text-teal-700" />} title="ידני" hint="דגם, מידה, כמות ומחסן" chosen={way === 'manual'} onClick={() => setWay('manual')} />

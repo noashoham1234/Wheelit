@@ -20,6 +20,7 @@ import { PrintSelectionBar } from '../../components/PrintSelectionBar.tsx';
 import { SelectedMark, SelectionModeButton } from '../../components/Selection.tsx';
 import { chairsChosenLabel, selectedFrame } from '../../lib/selection.ts';
 import { useLongPress } from '../../lib/useLongPress.ts';
+import { SCREENS } from '../../app/screens.ts';
 
 // ---------- Selection (for printing QR labels) ----------
 
@@ -209,8 +210,8 @@ export function WheelchairListPage() {
   return (
     <>
       <PageHeader
-        title="כיסאות גלגלים"
-        mainAction={canAddChairs ? <HeaderAction label="הוספת כיסאות" to="/wheelchairs/add" /> : null}
+        title={SCREENS.wheelchairs.label}
+        mainAction={canAddChairs ? <HeaderAction label={SCREENS.addChairs.label} to={SCREENS.addChairs.path} /> : null}
       />
 
       <section className={`${cardClass} mb-4 space-y-4 p-4`} aria-label="חיפוש וסינון">

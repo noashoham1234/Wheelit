@@ -619,6 +619,7 @@ User goal: someone using the app for the first time, without an explanation, und
   - "הנהלה בכירה": only the numbers and the two charts, the tag "תצוגה בלבד · ללא פרטי מטופלים" (`data-view-only`), no links or buttons.
   - The charts are plain HTML (hidden from screen readers) with a legend, the numbers written and an `sr-only` table. Phones: one column, two numbers per row.
   - Tests: `management-dashboard.db.test.ts`, a permission row, `management.spec.ts` (both roles, computer + phone, axe, no sideways scroll).
+- **2026-12-19 (user)**: the management dashboard has no "תמונת מצב · נכון ל…" line (it is always current; reports keep their date). **One name + one icon per screen**: `apps/web/src/app/screens.ts` `SCREENS` (path, label, icon) is the only place; the menu of every role (`navigation.ts` `screen()` / `item()` – a role may change only permission / device, never the name or icon), the phone bottom bar and the page titles (`SCREENS.x.label`) read it; `NavItem.shortLabel` removed. "משתמשים" of "מנהל/ת מוסד" is now "ניהול משתמשים". Test `screens.test.ts` (every role's menu matches `SCREENS`).
 
 ## Reports – requirements for Phase 6 (user, 2026-12-08; built in 6a / 6b – see "Phase 6 plan")
 From the physio manager and management. There is no existing report to copy.
