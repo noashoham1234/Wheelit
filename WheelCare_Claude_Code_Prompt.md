@@ -165,7 +165,7 @@ Rules:
 - **Later, at deployment (not now):**
   - Instead of a temporary password, a one-time link where the user chooses a password.
   - Full self-service password reset with a one-time code sent by SMS to the user's phone.
-  - Automatic sending by the system (no "send" press by the manager): preferably SMS through an Israeli messaging provider with the sender name "Galgalook"; later alternative: WhatsApp Business API with a dedicated number. Automatic messages send the one-time link, not a temporary password. The phone number and the provider settings are kept in the settings, not in code.
+  - Automatic sending by the system (no "send" press by the manager): preferably SMS through an Israeli messaging provider with the sender name "Wheelit"; later alternative: WhatsApp Business API with a dedicated number. Automatic messages send the one-time link, not a temporary password. The phone number and the provider settings are kept in the settings, not in code.
 
 ### Patient data source
 The integration with the institution's existing patient system is undecided. For the MVP provide minimal manual patient records: **first name and last name (two separate fields)**, department, and whether the patient is in the institution ("נמצא/ת במוסד"). **There is no internal patient ID** in the institution: the system identifies a patient by its internal UUID only; no ID field is shown or searched. Everywhere in the system a patient's name is shown as **"שם משפחה שם פרטי"** (last name, then first name). Isolate patient import/sync behind a service interface for future API/CSV integration. Do not invent or store unnecessary medical information.
