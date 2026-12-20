@@ -1,7 +1,11 @@
 # Wheelit – PRODUCTION (Phase 6e). Everything on one server: the database, the API and the web
-# server with automatic HTTPS. Settings: .env.production (copy deploy/env.production.example).
+# server with HTTPS. Settings: .env.production (copy deploy/env.production.example).
+# Run it through ./deploy/galgalook.sh (start · update · status …), which also handles the offline bundle.
 #
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Images are named galgalook/api and galgalook/web with the tag WHEELIT_VERSION ("local" when built here;
+# an offline bundle sets its own version – see deploy/offline-bundle.sh).
 #
 # (The local development database is docker-compose.yml – a different file and different data.)
 # The project name is FIXED (not taken from the folder name), so renaming the folder keeps the same
@@ -26,6 +30,7 @@ services:
       retries: 20
 
   api:
+    image: galgalook/api:${WHEELIT_VERSION:-local}
     build:
       context: .
       dockerfile: deploy/Dockerfile
@@ -53,6 +58,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
   web:
+    image: galgalook/web:${WHEELIT_VERSION:-local}
     build:
       context: .
       dockerfile: deploy/Dockerfile
@@ -63,13 +69,21 @@ services:
         condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?missing in .env.production}
+      # Where the certificate comes from: auto (Let's Encrypt) · files (deploy/certs/) · internal (own CA).
+      TLS_MODE: ${TLS_MODE:-auto}
+      TLS_CERT_FILE: ${TLS_CERT_FILE:-cert.pem}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:-key.pem}
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
       - '${HTTPS_PORT:-443}:443/udp'
     volumes:
+      # caddy-data holds the certificates – with TLS_MODE=internal also the internal CA, whose root is installed
+      # on every phone: never delete it, back it up (./deploy/galgalook.sh backup).
       - caddy-data:/data
       - caddy-config:/config
+      # TLS_MODE=files: the institution's certificate + key (read-only; the folder is never in Git or an image).
+      - ./deploy/certs:/certs:ro
 
 volumes:
   db-data:

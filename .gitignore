@@ -37,3 +37,7 @@ apps/web/e2e/.generated/
 
 # Database backups (npm run db:backup) – never in Git
 backups/
+# Certificates and private keys of the institution (production TLS_MODE=files / the exported internal root) – never in Git
+deploy/certs/
+# Offline installation bundles (deploy/offline-bundle.sh)
+dist-bundle/

@@ -1,0 +1,2 @@
+# TLS_MODE=internal: a certificate from Caddy's own CA (renewed by itself, nothing goes to the internet).
+tls internal

@@ -1,0 +1,3 @@
+# TLS_MODE=files: the certificate (with its intermediate certificates, full chain) and its private key,
+# put by IT in deploy/certs/ on the server (mounted read-only at /certs; never in Git or in an image).
+tls /certs/{$TLS_CERT_FILE:cert.pem} /certs/{$TLS_KEY_FILE:key.pem}

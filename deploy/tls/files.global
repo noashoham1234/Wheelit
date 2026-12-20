@@ -1,0 +1,3 @@
+# TLS_MODE=files: the institution's own certificate – never ask the internet for anything.
+# (OCSP stapling would fetch the certificate's revocation status from its issuer.)
+ocsp_stapling off

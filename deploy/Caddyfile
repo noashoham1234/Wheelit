@@ -1,12 +1,18 @@
-# Wheelit – the web server (Phase 6e): the site, the API behind it, and automatic HTTPS.
-# SITE_ADDRESS = the site's address, e.g. galgalook.example.org (a real certificate from Let's Encrypt),
-# or "localhost" for a local test (Caddy's own certificate).
+# Wheelit – the web server (Phase 6e): the site, the API behind it, and HTTPS.
+# SITE_ADDRESS = the site's address, e.g. wheelit.example.org.
+# TLS_MODE (deploy/tls/<mode>.global + <mode>.site) = where the certificate comes from:
+#   auto     – Let's Encrypt, automatic (the server must be reachable from the internet on port 80)
+#   files    – the institution's certificate + key in deploy/certs/ (also a wildcard; nothing from the internet)
+#   internal – Caddy's own internal CA (its root certificate is installed on the phones)
+# An unknown mode stops Caddy at start (the file is missing) – on purpose.
 {
+	import /etc/caddy/tls/{$TLS_MODE:auto}.global
 	# A proxy / load balancer of the institution in front of this server? List its address here so the
 	# real client address passes on (see the installation guide): servers { trusted_proxies static <address> }
 }
 
 {$SITE_ADDRESS} {
+	import /etc/caddy/tls/{$TLS_MODE:auto}.site
 	encode zstd gzip
 
 	header {

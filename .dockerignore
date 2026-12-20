@@ -8,6 +8,10 @@ apps/web/dev-dist
 **/.tsbuildinfo
 apps/api/src/generated
 backups
+# Certificates and private keys of the institution – mounted at run time, never inside an image.
+deploy/certs
+# Offline bundles (deploy/offline-bundle.sh).
+dist-bundle
 **/test-results
 **/playwright-report
 apps/web/e2e/.generated

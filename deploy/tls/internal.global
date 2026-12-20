@@ -1,0 +1,12 @@
+# TLS_MODE=internal: Caddy's own certificate authority (CA), kept in the caddy-data volume. Its root
+# certificate (./deploy/galgalook.sh ca-cert) is installed once on every phone and computer; it stays the
+# same across restarts and updates as long as caddy-data is kept – back it up (./deploy/galgalook.sh backup).
+skip_install_trust
+ocsp_stapling off
+pki {
+	ca local {
+		name "Wheelit"
+		root_cn "Wheelit Internal Root CA"
+		intermediate_cn "Wheelit Internal Intermediate CA"
+	}
+}

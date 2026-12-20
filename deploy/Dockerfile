@@ -37,7 +37,9 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["deploy/api-start.sh"]
 
-# ---------- web: the built site + automatic HTTPS ----------
+# ---------- web: the built site + HTTPS ----------
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
+# The certificate modes (TLS_MODE): auto · files · internal.
+COPY deploy/tls /etc/caddy/tls
 COPY --from=build /app/apps/web/dist /srv

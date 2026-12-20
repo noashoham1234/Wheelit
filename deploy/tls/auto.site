@@ -1,0 +1,1 @@
+# TLS_MODE=auto: Caddy gets and renews the certificate by itself. Nothing to add.

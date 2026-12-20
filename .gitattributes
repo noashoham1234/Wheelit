@@ -1,3 +1,4 @@
 # Files that run inside Linux containers must keep Linux line endings.
 *.sh text eol=lf
 deploy/Caddyfile text eol=lf
+deploy/tls/* text eol=lf
