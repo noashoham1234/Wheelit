@@ -451,11 +451,20 @@ model RefreshToken {
   sessionId String    @map("session_id") @db.Uuid
   session   Session   @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   tokenHash String    @unique @map("token_hash")
-  /// When it was exchanged for a new token. Re-use after the grace period revokes the session.
+  /// When it was exchanged for a new token. Re-use after the grace period revokes the session – unless no
+  /// token made from it was ever used (the answer was lost on the way; 2026-12-20).
   usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  /// The token this one was exchanged from (null for the first token of a login).
+  parentId  String?   @map("parent_id") @db.Uuid
+  parent    RefreshToken?  @relation("RefreshTokenChain", fields: [parentId], references: [id], onDelete: Restrict)
+  children  RefreshToken[] @relation("RefreshTokenChain")
+  /// Set when its parent was presented again after a lost answer: this token never reached its owner, so
+  /// presenting it later means a copy – the session is revoked.
+  supersededAt DateTime? @map("superseded_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([sessionId])
+  @@index([parentId])
   @@map("refresh_tokens")
 }
 

@@ -139,9 +139,11 @@ export class AuthService {
   }
 
   /**
-   * Exchanges a refresh token for a new pair (rotation). Using an already
-   * exchanged token after the grace period means it was copied: the whole
-   * session is revoked.
+   * Exchanges a refresh token for a new pair (rotation). Using an already exchanged token after the grace
+   * period means it was copied – the whole session is revoked – UNLESS no token made from it was ever used:
+   * then the answer never reached the browser (network lost, app closed, computer asleep; 2026-12-20) and
+   * the exchange is simply repeated. The tokens issued before are marked superseded, so presenting one of
+   * them later (a copy that did get the answer) revokes the session too.
    */
   async refresh(token: string | undefined): Promise<IssuedTokens> {
     if (!token) throw new UnauthorizedException(AUTH_MESSAGES.sessionEnded);
@@ -158,7 +160,7 @@ export class AuthService {
       throw new UnauthorizedException(AUTH_MESSAGES.sessionEnded);
     }
 
-    if (stored.usedAt && now.getTime() - stored.usedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+    const revokeForReuse = async () => {
       await this.prisma.$transaction(async (tx) => {
         await tx.session.update({ where: { id: session.id }, data: { revokedAt: now, revokeReason: 'refresh_token_reuse' } });
         await writeAudit(tx, {
@@ -170,6 +172,16 @@ export class AuthService {
         });
       });
       throw new UnauthorizedException(AUTH_MESSAGES.sessionEnded);
+    };
+
+    // A token that never reached its owner (its parent was exchanged again) is a copy.
+    if (stored.supersededAt) return revokeForReuse();
+
+    let lostAnswer = false;
+    if (stored.usedAt && now.getTime() - stored.usedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+      const childUsed = await this.prisma.refreshToken.count({ where: { parentId: stored.id, usedAt: { not: null } } });
+      if (childUsed > 0) return revokeForReuse();
+      lostAnswer = true;
     }
 
     const next = newRefreshToken();
@@ -178,7 +190,17 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       // Only the first use stamps used_at; a parallel request within the grace period gets its own new token.
       await tx.refreshToken.updateMany({ where: { id: stored.id, usedAt: null }, data: { usedAt: now } });
-      await tx.refreshToken.create({ data: { sessionId: session.id, tokenHash: next.hash } });
+      if (lostAnswer) {
+        await tx.refreshToken.updateMany({ where: { parentId: stored.id, usedAt: null, supersededAt: null }, data: { supersededAt: now } });
+        await writeAudit(tx, {
+          actorId: null,
+          action: 'auth.refresh_answer_lost',
+          entityType: 'session',
+          entityId: session.id,
+          targetUserId: user.id,
+        });
+      }
+      await tx.refreshToken.create({ data: { sessionId: session.id, tokenHash: next.hash, parentId: stored.id } });
       await tx.session.update({ where: { id: session.id }, data: { lastUsedAt: now, expiresAt } });
     });
 

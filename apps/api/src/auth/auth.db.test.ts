@@ -189,22 +189,71 @@ describe('refresh tokens', () => {
     expect(res.body.user.fullName).toBe('dana');
   });
 
-  it('tolerates a parallel reuse within the grace period, but revokes the session on later reuse', async () => {
+  const refreshWith = (token: string) => api().post('/api/v1/auth/refresh').set(web).set('Cookie', `${REFRESH_COOKIE}=${token}`);
+  const backdateUsed = () => prisma.refreshToken.updateMany({ where: { usedAt: { not: null } }, data: { usedAt: new Date(Date.now() - 60_000) } });
+
+  it('tolerates a parallel reuse within the grace period, but revokes the session on later reuse once the next token was used', async () => {
     await createTestUser(prisma, { name: 'dana' });
     const first = refreshCookie(await login('dana'))!;
-    const cookie = `${REFRESH_COOKIE}=${first}`;
-    expect((await api().post('/api/v1/auth/refresh').set(web).set('Cookie', cookie)).status).toBe(200);
+    expect((await refreshWith(first)).status).toBe(200);
     // Same token again immediately (e.g. two tabs): still fine.
-    const parallel = await api().post('/api/v1/auth/refresh').set(web).set('Cookie', cookie);
+    const parallel = await refreshWith(first);
     expect(parallel.status).toBe(200);
+    // The browser goes on with the token it got.
+    const later = await refreshWith(refreshCookie(parallel)!);
+    expect(later.status).toBe(200);
 
-    // Pretend the first use was a minute ago: reuse now means the token was copied.
-    await prisma.refreshToken.updateMany({ where: { usedAt: { not: null } }, data: { usedAt: new Date(Date.now() - 60_000) } });
-    expect((await api().post('/api/v1/auth/refresh').set(web).set('Cookie', cookie)).status).toBe(401);
+    // Pretend the first use was a minute ago: reuse now – after a newer token was used – means a copy.
+    await backdateUsed();
+    expect((await refreshWith(first)).status).toBe(401);
     // The whole session is gone, including the newest token.
-    const newest = refreshCookie(parallel)!;
-    expect((await api().post('/api/v1/auth/refresh').set(web).set('Cookie', `${REFRESH_COOKIE}=${newest}`)).status).toBe(401);
+    expect((await refreshWith(refreshCookie(later)!)).status).toBe(401);
     expect(await prisma.auditLog.count({ where: { action: 'auth.refresh_token_reuse' } })).toBe(1);
+  });
+
+  it('a refresh answer that never arrived: the old token works again later; the lost token is a copy (2026-12-20)', async () => {
+    await createTestUser(prisma, { name: 'dana' });
+    const first = refreshCookie(await login('dana'))!;
+    // The server exchanges the token, the answer is lost on the way (network gone, app closed, computer asleep).
+    const lost = refreshCookie(await refreshWith(first))!;
+
+    // A minute later the browser still holds the old token: the session goes on.
+    await backdateUsed();
+    const again = await refreshWith(first);
+    expect(again.status).toBe(200);
+    expect(again.body.user.fullName).toBe('dana');
+    const current = refreshCookie(again)!;
+    expect(current).not.toBe(lost);
+    expect(await prisma.auditLog.count({ where: { action: 'auth.refresh_answer_lost' } })).toBe(1);
+    expect(await prisma.session.count({ where: { revokedAt: null } })).toBe(1);
+    // The lost token is marked; the browser goes on with the new one.
+    expect(await prisma.refreshToken.count({ where: { supersededAt: { not: null } } })).toBe(1);
+    const next = await refreshWith(current);
+    expect(next.status).toBe(200);
+
+    // Someone presenting the lost token later had a copy: the whole session ends.
+    expect((await refreshWith(lost)).status).toBe(401);
+    expect((await refreshWith(refreshCookie(next)!)).status).toBe(401);
+    expect(await prisma.auditLog.count({ where: { action: 'auth.refresh_token_reuse' } })).toBe(1);
+  });
+
+  it('a copy used after the owner went on: the session ends at once (2026-12-20)', async () => {
+    await createTestUser(prisma, { name: 'dana' });
+    const first = refreshCookie(await login('dana'))!;
+    const second = refreshCookie(await refreshWith(first))!;
+    const third = refreshCookie(await refreshWith(second))!;
+    await backdateUsed();
+    // The first token again: a newer one was already used → a copy.
+    expect((await refreshWith(first)).status).toBe(401);
+    expect((await refreshWith(third)).status).toBe(401);
+    expect(await prisma.auditLog.count({ where: { action: 'auth.refresh_answer_lost' } })).toBe(0);
+  });
+
+  it('SQL: a token is superseded only while unused', async () => {
+    await createTestUser(prisma, { name: 'dana' });
+    await refreshWith(refreshCookie(await login('dana'))!);
+    const used = await prisma.refreshToken.findFirstOrThrow({ where: { usedAt: { not: null } } });
+    await expect(prisma.refreshToken.update({ where: { id: used.id }, data: { supersededAt: new Date() } })).rejects.toThrow();
   });
 
   it('ends a session after 12 hours', async () => {

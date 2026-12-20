@@ -69,6 +69,12 @@ const envSchema = z
 const WEAK_SECRETS = new Set(['', '__random__', 'password', 'postgres', 'galgalook', 'changeme', 'change-me', 'secret', 'admin', '123456']);
 
 /**
+ * Values once written in this repository's tests – the repository is public, so they are known to anyone
+ * (found by the release check, 2026-12-20). A server must never run with them.
+ */
+const PUBLISHED_SECRETS = new Set(['f3K9pQ2mZ7xL0vT8wR5nY1cB6hJ4dG2sA9eU7iO3', 'Vq7mZ2pLx9RtK4wN8sYc', 'e2e-password-123']);
+
+/**
  * Phase 6d – production refuses to start with unsafe settings: demo mode on, a placeholder or
  * weak token secret, a weak database password, or a QR-label address that is not https.
  */
@@ -81,7 +87,7 @@ export function productionProblems(env: {
   const problems: Array<{ path: string; message: string }> = [];
   if (env.DEMO_MODE === 'true' || env.DEMO_MODE === '1') problems.push({ path: 'DEMO_MODE', message: 'demo mode is not allowed in production' });
   const secret = env.JWT_ACCESS_SECRET;
-  if (/__random__|change|example|test-secret/i.test(secret) || new Set(secret).size < 12) {
+  if (/__random__|change|example|test-secret/i.test(secret) || new Set(secret).size < 12 || PUBLISHED_SECRETS.has(secret)) {
     problems.push({ path: 'JWT_ACCESS_SECRET', message: 'looks like a placeholder – create a random secret (npm run setup:env)' });
   }
   let dbPassword = '';
@@ -90,7 +96,7 @@ export function productionProblems(env: {
   } catch {
     problems.push({ path: 'DATABASE_URL', message: 'is not a valid connection string' });
   }
-  if (WEAK_SECRETS.has(dbPassword.toLowerCase()) || dbPassword.length < 16) {
+  if (WEAK_SECRETS.has(dbPassword.toLowerCase()) || dbPassword.length < 16 || PUBLISHED_SECRETS.has(dbPassword)) {
     problems.push({ path: 'DATABASE_URL', message: 'the database password must be random and at least 16 characters' });
   }
   if (!env.PUBLIC_APP_URL || !env.PUBLIC_APP_URL.startsWith('https://')) {

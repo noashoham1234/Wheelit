@@ -1,6 +1,6 @@
 {
   "name": "galgalook",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Wheelit - wheelchair inventory and assignment system",
@@ -54,6 +54,9 @@
     "effect": "^3.22.6",
     "archiver-node": {
       "minimatch": "^11.0.13"
+    },
+    "workbox-build": {
+      "glob": "^15.0.9"
     },
     "readdir-glob": {
       "minimatch": "^11.0.13"

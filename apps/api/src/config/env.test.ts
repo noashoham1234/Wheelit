@@ -1,5 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { parseConfig, productionProblems } from './env.ts';
+
+/** Random on every run: a value written here would be public (the repository is public) – 2026-12-20. */
+const randomSecret = (bytes: number) => randomBytes(bytes).toString('base64url');
 
 const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
@@ -10,8 +14,8 @@ const valid = {
 const production = {
   NODE_ENV: 'production',
   COOKIE_SECURE: 'true',
-  DATABASE_URL: 'postgresql://galgalook:Vq7mZ2pLx9RtK4wN8sYc@db:5432/galgalook',
-  JWT_ACCESS_SECRET: 'f3K9pQ2mZ7xL0vT8wR5nY1cB6hJ4dG2sA9eU7iO3',
+  DATABASE_URL: `postgresql://galgalook:${randomSecret(18)}@db:5432/galgalook`,
+  JWT_ACCESS_SECRET: randomSecret(32),
   PUBLIC_APP_URL: 'https://galgalook.example.org',
 };
 
@@ -75,5 +79,12 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ ...production, PUBLIC_APP_URL: 'http://galgalook.example.org' })).toThrow(/PUBLIC_APP_URL/);
     // Outside production the same weak values are fine (local development, tests).
     expect(() => parseConfig({ ...valid, DEMO_MODE: 'true' })).not.toThrow();
+  });
+
+  it('release check (2026-12-20): values once published in this public repository are refused in production', () => {
+    const published = ['f3K9', 'pQ2mZ7xL0vT8wR5nY1cB6hJ4dG2sA9eU7iO3'].join('');
+    expect(() => parseConfig({ ...production, JWT_ACCESS_SECRET: published })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => parseConfig({ ...production, DATABASE_URL: `postgresql://galgalook:${['Vq7mZ2pLx9', 'RtK4wN8sYc'].join('')}@db:5432/galgalook` })).toThrow(/DATABASE_URL/);
+    expect(() => parseConfig({ ...production, DATABASE_URL: 'postgresql://galgalook:e2e-password-123@db:5432/galgalook' })).toThrow(/DATABASE_URL/);
   });
 });

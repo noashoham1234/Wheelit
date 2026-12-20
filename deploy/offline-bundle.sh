@@ -4,7 +4,8 @@
 #   ./deploy/offline-bundle.sh [version]
 # Makes ONE file:  dist-bundle/wheelit-<version>.tar  (+ wheelit-<version>.tar.sha256 to check the copy)
 # Inside: the three images (docker save: galgalook/api, galgalook/web, postgres), docker-compose.prod.yml,
-# deploy/galgalook.sh, the settings example, the installation guide and deploy/BUNDLE_VERSION.
+# deploy/galgalook.sh, the settings example, the installation guide, the one-page IT sheet, the CHANGELOG
+# and deploy/BUNDLE_VERSION.
 # On the server – a first installation:
 #   mkdir -p /opt/wheelit && tar xf wheelit-<version>.tar -C /opt/wheelit && cd /opt/wheelit
 #   ./deploy/galgalook.sh load        (then .env.production, start – see the guide)
@@ -12,6 +13,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The whole script is one function, read completely before it runs – so editing this file during a long
+# build cannot break the run (that happened once, 2026-12-20).
+main() {
 VERSION="${1:-$(date +%Y.%m.%d)-$(git rev-parse --short HEAD)}"
 [[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || { echo "✖ גרסה לא תקינה: $VERSION (אותיות, ספרות, נקודה, מקף)"; exit 1; }
 if [ -n "$(git status --porcelain)" ]; then
@@ -40,7 +44,7 @@ echo "4/4 אורזים…"
 cp docker-compose.prod.yml "$STAGE/"
 cp deploy/galgalook.sh deploy/env.production.example "$STAGE/deploy/"
 chmod +x "$STAGE/deploy/galgalook.sh"
-cp docs/installation-guide-he.md "$STAGE/docs/"
+cp docs/installation-guide-he.md docs/it-one-pager-he.md CHANGELOG.md "$STAGE/docs/"
 printf '%s\n' "$VERSION" > "$STAGE/deploy/BUNDLE_VERSION"
 tar cf "$BUNDLE" -C "$STAGE" .
 (cd "$OUT" && sha256sum "wheelit-$VERSION.tar" > "wheelit-$VERSION.tar.sha256")
@@ -49,3 +53,7 @@ rm -rf "$STAGE"
 echo "✔ החבילה מוכנה: $BUNDLE ($(du -m "$BUNDLE" | cut -f1) MB)"
 echo "  להעביר לשרת את שני הקבצים: wheelit-$VERSION.tar ו-wheelit-$VERSION.tar.sha256"
 echo "  (התמונות נשארו גם ב-Docker של המחשב הזה; למחוק: docker image rm galgalook/api:$VERSION galgalook/web:$VERSION)"
+}
+
+main "$@"
+exit
