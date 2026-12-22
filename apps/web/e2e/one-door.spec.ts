@@ -4,7 +4,9 @@ import { ADMIN, loginViaApi, openDepartment, patientMenu, PHYSIO, flowDialog, ch
 /** "One door" for chair assignment (2026-12-09). */
 
 test('A: "מתאים ל…" is set when adding a patient, shown on the patient page, and can be cleared', async ({ page }, testInfo) => {
-  const name = `התאמה ${testInfo.project.name === 'phone' ? 'טלפון' : 'מחשב'} ${Date.now() % 100000}`;
+  // A random number too: two runs started in the same millisecond once got the same name (the same-name
+  // warning then kept "שמירה" disabled – 2026-12-22).
+  const name = `התאמה ${testInfo.project.name === 'phone' ? 'טלפון' : 'מחשב'} ${Date.now() % 100000} ${Math.floor(Math.random() * 1e6)}`;
   await loginViaApi(page, PHYSIO);
   await openDepartment(page, 'טופז');
   await page.locator('[data-banner-action]').first().click();

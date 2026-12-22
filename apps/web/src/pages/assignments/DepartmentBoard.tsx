@@ -36,7 +36,7 @@ import { patientsChosenLabel, selectedFrame } from '../../lib/selection.ts';
 import { useLongPress } from '../../lib/useLongPress.ts';
 import { useIsPhone } from '../../lib/device.ts';
 import { PatientSortSelect } from '../../components/PatientFacts.tsx';
-import { useSwipe } from '../../lib/useSwipe.ts';
+import { SWIPE_DISTANCE, SWIPE_MAX, useSwipe } from '../../lib/useSwipe.ts';
 import { AssignDialog, ReturnDialog } from './AssignmentDialogs.tsx';
 import { TemporaryTag } from './TemporaryTag.tsx';
 import { WaitingTag } from './WaitingTag.tsx';
@@ -215,23 +215,32 @@ function PatientCard({
       // Clipped only while swiping.
       className={`${cardClass.replace('rounded-xl', 'rounded-2xl')} relative cursor-pointer ${swipe.swiping ? 'overflow-hidden' : ''} [-webkit-touch-callout:none] transition-colors ${select?.on && selecting ? selectedFrame : isOver ? 'bg-teal-50 ring-2 ring-teal-600' : target ? 'ring-1 ring-teal-200' : ''}`}
     >
-      {/* Pulled left → the violet printer appears on the right ("מדבקה"). */}
+      {/*
+        Pulled left → the hint on the right, uncovered as the card moves (2026-12-22): light turquoise with dark
+        turquoise icon + text (teal-800 on teal-50 / teal-100 ≥ 4.5:1, tested). Its content sits in the first
+        SWIPE_DISTANCE px, so it is whole by the threshold; past it the text says "לשחרר להדפסה" and the icon grows.
+      */}
       {onSwipeLeft ? (
         <div
           aria-hidden="true"
           data-swipe-hint="left"
-          className="absolute inset-y-0 start-0 flex w-[4.75rem] flex-col items-center justify-center gap-0.5 rounded-s-2xl bg-violet-700 text-sm font-semibold text-white"
-          style={{ opacity: swipe.direction === 'left' ? 0.4 + swipe.progress * 0.6 : 0 }}
+          data-swipe-armed={swipe.armed ? 'true' : 'false'}
+          className={`absolute inset-y-0 start-0 flex items-center rounded-s-2xl transition-colors ${swipe.armed ? 'bg-teal-100' : 'bg-teal-50'}`}
+          style={{ width: SWIPE_MAX, opacity: swipe.direction === 'left' ? 1 : 0 }}
         >
-          <Printer className="size-5" />
-          מדבקה
+          <div className="flex flex-col items-center gap-1 text-teal-800" style={{ width: SWIPE_DISTANCE }}>
+            <Printer className={`size-6 transition-transform duration-150 ${swipe.armed ? 'scale-125' : ''}`} />
+            <span data-swipe-label className="text-sm font-semibold whitespace-nowrap">
+              {swipe.armed ? 'לשחרר להדפסה' : 'מדבקת שם'}
+            </span>
+          </div>
         </div>
       ) : null}
       <div
         {...swipe.handlers}
         data-swipe-row={swipeable ? patient.displayName : undefined}
         style={swipe.style}
-        className={`relative flex flex-col gap-3 rounded-2xl bg-inherit p-3 ${swipeable ? 'touch-pan-y select-none' : ''} ${swipe.swiping ? '' : 'transition-transform'}`}
+        className={`relative flex flex-col gap-3 rounded-2xl bg-inherit p-3 ${swipeable ? 'touch-pan-y select-none' : ''} ${swipe.settling ? 'transition-transform duration-200 ease-out' : ''}`}
       >
         <div className="flex items-start gap-2">
           {selecting ? (

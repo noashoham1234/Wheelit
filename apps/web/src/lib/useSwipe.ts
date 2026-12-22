@@ -1,13 +1,16 @@
-import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 
-/** How far (px) a row must be pulled sideways to count as a swipe. */
-export const SWIPE_DISTANCE = 80;
-const MAX_PULL = 140;
 /**
- * How far the row itself moves (after the 4R review: the card stays readable). The pointer still has
- * to travel SWIPE_DISTANCE; the row follows at a slower pace, up to this.
+ * How far (px) a row must be pulled sideways for the swipe to happen on release (2026-12-22: the card
+ * follows the finger 1:1; past this point the hint says "לשחרר להדפסה").
  */
-export const SWIPE_SHOW = 76;
+export const SWIPE_DISTANCE = 120;
+/** The furthest the row moves – room for the whole hint (icon + text) behind it. */
+export const SWIPE_MAX = 160;
+/** How long (ms) the row slides home after letting go – the only time it is animated. */
+export const SWIPE_SETTLE_MS = 200;
+/** A short buzz when the threshold is crossed (phones that support it). */
+const ARMED_VIBRATION_MS = 15;
 /**
  * The outer strip of the screen (px) where a swipe never starts: the phone's own "back" gesture lives
  * there (Android: both edges; iPhone: the left edge) – a swipe that starts there belongs to the phone.
@@ -26,26 +29,42 @@ export type SwipeDirection = 'right' | 'left';
 /**
  * Swipe a row sideways. The patient card uses only LEFT = print the name label (user decision
  * 2026-12-22; assigning stays a tap on the patient). Works with a finger and with a mouse. A mostly
- * vertical move is left to the page (scrolling). The row follows the pointer; letting go after
- * SWIPE_DISTANCE calls that side's action. A side without an action does not move. Spread `handlers`
- * on the row; the patient window stays the accessible alternative (keyboard, screen readers).
+ * vertical move is left to the page (scrolling). The row follows the pointer 1:1 (up to SWIPE_MAX);
+ * NOTHING happens while the pointer is down – letting go past SWIPE_DISTANCE calls that side's action,
+ * letting go before it (or after pulling back) only lets the row slide home. Crossing the threshold
+ * makes `armed` true (the hint changes) and buzzes once. A side without an action does not move.
+ * Spread `handlers` on the row; the patient window stays the accessible alternative.
  */
 export function useSwipe(actions: { right?: () => void; left?: () => void }) {
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const decided = useRef<'swipe' | 'scroll' | null>(null);
   /** A swipe just ended: the click the browser may send next is not a tap. */
   const swiped = useRef(false);
+  /** Was the row past the threshold at the last move (for the one buzz when crossing it). */
+  const wasArmed = useRef(false);
   const [dx, setDx] = useState(0);
+  /**
+   * Sliding home after letting go. The row is animated ONLY then – never while it follows the pointer
+   * (WebKit applied a leftover transition to the first moves, so the row lagged behind the finger).
+   */
+  const [settling, setSettling] = useState(false);
   const enabled = Boolean(actions.right || actions.left);
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), SWIPE_SETTLE_MS + 50);
+    return () => clearTimeout(timer);
+  }, [settling]);
 
   const reset = () => {
     start.current = null;
     decided.current = null;
+    wasArmed.current = false;
+    if (dx !== 0) setSettling(true);
     setDx(0);
   };
   const clamp = (moveX: number) => {
-    const min = actions.left ? -MAX_PULL : 0;
-    const max = actions.right ? MAX_PULL : 0;
+    const min = actions.left ? -SWIPE_MAX : 0;
+    const max = actions.right ? SWIPE_MAX : 0;
     return Math.min(max, Math.max(min, moveX));
   };
 
@@ -57,6 +76,7 @@ export function useSwipe(actions: { right?: () => void; left?: () => void }) {
           if (e.clientX < SWIPE_EDGE || e.clientX > window.innerWidth - SWIPE_EDGE) return;
           start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
           decided.current = null;
+          wasArmed.current = false;
         },
         onPointerMove: (e: PointerEvent<HTMLElement>) => {
           const s = start.current;
@@ -76,7 +96,13 @@ export function useSwipe(actions: { right?: () => void; left?: () => void }) {
               }
             }
           }
-          if (decided.current === 'swipe') setDx(clamp(moveX));
+          if (decided.current !== 'swipe') return;
+          if (settling) setSettling(false);
+          const next = clamp(moveX);
+          const armed = Math.abs(next) >= SWIPE_DISTANCE;
+          if (armed && !wasArmed.current) navigator.vibrate?.(ARMED_VIBRATION_MS);
+          wasArmed.current = armed;
+          setDx(next);
         },
         onPointerUp: () => {
           if (decided.current === 'swipe') swiped.current = true;
@@ -102,14 +128,18 @@ export function useSwipe(actions: { right?: () => void; left?: () => void }) {
       }
     : {};
 
-  const shown = Math.sign(dx) * Math.min(SWIPE_SHOW, Math.abs(dx) * 0.6);
   return {
     handlers,
     /** Which side is being pulled now (null = none). */
     direction: (dx > 0 ? 'right' : dx < 0 ? 'left' : null) as SwipeDirection | null,
-    /** 0 … 1: how far towards a swipe (for the hint behind the row). */
+    /** 0 … 1: how far towards the threshold (for the hint behind the row). */
     progress: Math.min(1, Math.abs(dx) / SWIPE_DISTANCE),
-    style: dx ? { transform: `translateX(${shown}px)` } : undefined,
+    /** Past the threshold: letting go now does it. */
+    armed: Math.abs(dx) >= SWIPE_DISTANCE,
+    /** The row moves exactly with the pointer (1:1). */
+    style: dx ? { transform: `translateX(${dx}px)` } : undefined,
     swiping: dx !== 0,
+    /** Sliding home now: give the row a short transition (SWIPE_SETTLE_MS). */
+    settling,
   };
 }

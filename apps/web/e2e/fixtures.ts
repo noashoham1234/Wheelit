@@ -86,18 +86,22 @@ export function flowDialog(page: Page) {
 export async function choose(scope: Page | Locator, label: string | RegExp, option: string, options: { exact?: boolean } = {}) {
   const page = 'goto' in scope ? (scope as Page) : (scope as Locator).page();
   const field = choiceField(scope, label, options);
-  const kind = await field.evaluate((el) => (el.tagName === 'SELECT' ? 'select' : (el.getAttribute('data-app-select') ?? '')));
-  if (kind === 'select') {
-    await field.selectOption({ label: option });
-    return;
-  }
-  if (kind === 'buttons') {
-    await field.getByRole('radio', { name: option, exact: true }).click();
-    return;
-  }
-  await field.click();
   const sheet = page.locator('[role="dialog"]').filter({ has: page.locator('[data-sheet-option]') }).last();
-  await sheet.locator(`[data-sheet-option="${option}"]`).click();
+  // The field may still change its form when this starts (2026-12-22): while the catalog loads it has few
+  // options and shows as buttons; with 7 models it becomes a sheet. So the form is read again on each try.
+  await expect(async () => {
+    const kind = await field.evaluate((el) => (el.tagName === 'SELECT' ? 'select' : (el.getAttribute('data-app-select') ?? '')), undefined, { timeout: 2000 });
+    if (kind === 'select') {
+      await field.selectOption({ label: option }, { timeout: 2000 });
+      return;
+    }
+    if (kind === 'buttons') {
+      await field.getByRole('radio', { name: option, exact: true }).click({ timeout: 2000 });
+      return;
+    }
+    if (!(await sheet.count())) await field.click({ timeout: 2000 });
+    await sheet.locator(`[data-sheet-option="${option}"]`).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await expect(sheet).toHaveCount(0);
 }
 
