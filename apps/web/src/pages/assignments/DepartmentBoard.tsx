@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { ASSIGNMENT_MESSAGES, chairAssignProblem, formatSeatSize, sortPatients, type PatientListItem, type PatientSort, type WheelchairStatus } from '@galgalook/shared';
-import { Accessibility, ChevronLeft, GripVertical, PanelLeftClose, PanelLeftOpen, Printer, ScanLine, Warehouse } from 'lucide-react';
+import { ChevronLeft, GripVertical, PanelLeftClose, PanelLeftOpen, Printer, ScanLine, Warehouse } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCatalogs, useWheelchairList } from '../../api/hooks.ts';
@@ -37,7 +37,7 @@ import { useLongPress } from '../../lib/useLongPress.ts';
 import { useIsPhone } from '../../lib/device.ts';
 import { PatientSortSelect } from '../../components/PatientFacts.tsx';
 import { useSwipe } from '../../lib/useSwipe.ts';
-import { AssignDialog, ReplaceDialog, ReturnDialog, TemporaryChairDialog } from './AssignmentDialogs.tsx';
+import { AssignDialog, ReturnDialog } from './AssignmentDialogs.tsx';
 import { TemporaryTag } from './TemporaryTag.tsx';
 import { WaitingTag } from './WaitingTag.tsx';
 import { PresenceTag } from '../patients/PresenceTag.tsx';
@@ -102,6 +102,7 @@ function ChairChip({ chair, draggable, href, band }: { chair: BoardChair; dragga
         {...listeners}
         aria-roledescription="כיסא לגרירה"
         data-chair-chip={chair.assetCode}
+        data-no-swipe
         className={`cursor-grab touch-none rounded-xl focus-visible:outline-2 focus-visible:outline-teal-600 ${isDragging ? 'opacity-40' : ''}`}
       >
         {band}
@@ -110,7 +111,7 @@ function ChairChip({ chair, draggable, href, band }: { chair: BoardChair; dragga
   return (
     <div
       ref={setNodeRef}
-      {...(draggable ? { ...attributes, ...listeners, 'aria-roledescription': 'כיסא לגרירה' } : {})}
+      {...(draggable ? { ...attributes, ...listeners, 'aria-roledescription': 'כיסא לגרירה', 'data-no-swipe': true } : {})}
       data-chair-chip={chair.assetCode}
       className={`flex min-h-12 items-center gap-2 rounded-lg border px-2 py-1.5 ${chair.from ? 'border-emerald-300 bg-emerald-50' : 'border-navy-200 bg-white'} ${
         draggable ? 'cursor-grab touch-none hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-teal-600' : ''
@@ -148,7 +149,6 @@ function PatientCard({
   onOpen,
   open,
   close,
-  onSwipeRight,
   onSwipeLeft,
   select,
 }: {
@@ -164,15 +164,16 @@ function PatientCard({
   onOpen: () => void;
   open: (node: ReactNode) => void;
   close: () => void;
-  /** Swipe right (2026-12-08) = "שיוך כיסא" / "החלפת כיסא" (the flow); undefined = not on this side. */
-  onSwipeRight?: { label: string; run: () => void };
-  /** Swipe left = print the patient's name label. */
+  /**
+   * Swipe left = print the patient's name label – the ONLY swipe (user decision 2026-12-22; assigning
+   * stays a tap on the patient / the main button). Undefined = no swipe on this card.
+   */
   onSwipeLeft?: () => void;
 }) {
   const selecting = Boolean(select?.mode);
   // No swipes while choosing.
-  const swipe = useSwipe(selecting ? {} : { right: onSwipeRight?.run, left: onSwipeLeft });
-  const swipeable = !selecting && Boolean(onSwipeRight || onSwipeLeft);
+  const swipe = useSwipe(selecting ? {} : { left: onSwipeLeft });
+  const swipeable = !selecting && Boolean(onSwipeLeft);
   const longPress = useLongPress(() => select?.start(), Boolean(select) && !selecting);
   const main = useMainAction(patient, open, close);
   const label = `${patient.displayName}${patient.currentChair ? ` (יש כיסא ${patient.currentChair.assetCode})` : ''}`;
@@ -214,18 +215,7 @@ function PatientCard({
       // Clipped only while swiping.
       className={`${cardClass.replace('rounded-xl', 'rounded-2xl')} relative cursor-pointer ${swipe.swiping ? 'overflow-hidden' : ''} [-webkit-touch-callout:none] transition-colors ${select?.on && selecting ? selectedFrame : isOver ? 'bg-teal-50 ring-2 ring-teal-600' : target ? 'ring-1 ring-teal-200' : ''}`}
     >
-      {/* Each side its own color and sign (2026-12-08): pulled right → teal wheelchair on the left; pulled left → violet printer on the right. */}
-      {onSwipeRight ? (
-        <div
-          aria-hidden="true"
-          data-swipe-hint="right"
-          className="absolute inset-y-0 end-0 flex w-[4.75rem] flex-col items-center justify-center gap-0.5 rounded-e-2xl bg-teal-700 text-sm font-semibold text-white"
-          style={{ opacity: swipe.direction === 'right' ? 0.4 + swipe.progress * 0.6 : 0 }}
-        >
-          <Accessibility className="size-5" />
-          {onSwipeRight.label}
-        </div>
-      ) : null}
+      {/* Pulled left → the violet printer appears on the right ("מדבקה"). */}
       {onSwipeLeft ? (
         <div
           aria-hidden="true"
@@ -405,22 +395,7 @@ export function DepartmentBoard({ departmentId }: { departmentId: string }) {
     setOpen(<AssignDialog chair={picked} patient={toPicked(to)} onClose={close} />);
   };
 
-  /** Swipe right on a patient = print their name label (2026-12-07; the ⋮ menu and the checkbox are the alternatives). */
-  /** Swipe right (2026-12-08): assign a chair, or replace the patient's chair – the chain dialog (not for those who left). */
-  const swipeRightFor = (p: PatientListItem): { label: string; run: () => void } | undefined => {
-    if (!canManage || !p.active) return undefined;
-    const chair = p.currentChair;
-    // A private chair stays with its owner (4R-e); while it is in repair: a temporary chair.
-    if (chair?.ownership === 'private') {
-      return chair.status === 'in_repair' && !p.temporaryChair
-        ? { label: 'זמני', run: () => setOpen(<TemporaryChairDialog patient={toPicked(p)} onClose={close} />) }
-        : undefined;
-    }
-    return chair
-      ? { label: 'החלפה', run: () => setOpen(<ReplaceDialog patient={toPicked(p)} oldChair={chair} onClose={close} />) }
-      : { label: 'שיוך', run: () => setOpen(<AssignDialog patient={toPicked(p)} onClose={close} />) };
-  };
-  /** Swipe left: print the patient's name label (the print screen with the patient chosen). */
+  /** Swipe left = print the patient's name label (the print screen with the patient chosen) – the only swipe since 2026-12-22. */
   const swipeLeftFor = (p: PatientListItem) => (canPick && p.active ? () => navigate(`/labels?patients=${p.id}`) : undefined);
 
   /** "סריקה" (phones): a scanned chair → "למי לשייך את [קוד]?" with this department's patients first. */
@@ -486,7 +461,6 @@ export function DepartmentBoard({ departmentId }: { departmentId: string }) {
               onOpen={() => openWindow(p)}
               open={setOpen}
               close={close}
-              onSwipeRight={swipeRightFor(p)}
               onSwipeLeft={swipeLeftFor(p)}
               select={
                 canPick && p.active

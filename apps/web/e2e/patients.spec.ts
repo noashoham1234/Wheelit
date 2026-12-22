@@ -268,7 +268,7 @@ test('stars: a physiotherapist marks own departments; they come first and "המ�
   await expect(page.getByRole('group', { name: 'אילו מחלקות להציג' })).toHaveCount(0);
 });
 
-test('department page (2026-12-08): swipe right = assign, swipe left = the name label; the card button = assign; a chair = the chair page', async ({ page }) => {
+test('department page: swipe left = the name label, no swipe right (2026-12-22); the card button = assign; a chair = the chair page', async ({ page }) => {
   await loginViaApi(page, PHYSIO);
   await openDepartment(page, 'לשם');
   const row = page.locator('[data-swipe-row]').filter({ has: page.locator('[data-chair-band="none"]') }).first();
@@ -304,16 +304,16 @@ test('department page (2026-12-08): swipe right = assign, swipe left = the name 
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) {
       await page.mouse.move(x + direction * i * 15, y);
-      // Each side its own sign while pulling: teal wheelchair (right) / violet printer (left).
-      if (i === 8) await expect(row.locator('..').locator(`[data-swipe-hint="${direction === 1 ? 'right' : 'left'}"]`)).not.toHaveCSS('opacity', '0');
+      // Pulling left shows the violet printer (a real finger on the name / the band: e2e/swipe.spec.ts).
+      if (i === 8 && direction === -1) await expect(row.locator('..').locator('[data-swipe-hint="left"]')).not.toHaveCSS('opacity', '0');
     }
     await page.mouse.up();
   };
-  // Right (2026-12-08): the assign (chain) dialog of that patient.
+  // Right does nothing any more (2026-12-22: assigning is a tap on the patient / the main button).
   await swipe(1);
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/labels/);
+  await expect(page.locator('[data-swipe-hint="right"]')).toHaveCount(0);
   // Left: the print screen with the patient chosen.
   await swipe(-1);
   await expect(page).toHaveURL(/\/labels\?patients=/);
