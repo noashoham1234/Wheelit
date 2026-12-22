@@ -44,15 +44,19 @@ function useVisibleNavGroups() {
     .filter((group) => group.items.length > 0);
 }
 
-function SideNavContent({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * The side menu. The account items (name, role, החלפת סיסמה, יציאה…) and "הצהרת נגישות" are at its end only in the
+ * phone menu (`account`); a computer has them in the top bar's user menu (2026-12-22).
+ */
+function SideNavContent({ onNavigate, account = false }: { onNavigate?: () => void; account?: boolean }) {
   const groups = useVisibleNavGroups();
   return (
     <>
       {/* The navy strip: the logo made for it, without the dark square (user, 2026-12-15). */}
       <div className="px-4 py-5">
         {/* 1.5rem = 27px (user, 2026-12-15: about 26–28px). */}
+        {/* No tagline under the logo (2026-12-22) – it stays on the login screen only. */}
         <BrandLogo variant="bar" className="h-6" />
-        <p className="mt-1.5 text-sm text-navy-200">ניהול כיסאות גלגלים</p>
       </div>
       <nav aria-label="ניווט ראשי" className="flex-1 px-3 pb-6">
         {/* Small group titles; a group with nothing to show is left out (useVisibleNavGroups). */}
@@ -71,13 +75,17 @@ function SideNavContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <UserPanel onNavigate={onNavigate} />
-      {/* 6c: the accessibility statement, from every screen. */}
-      <p className="px-6 pb-5">
-        <Link to="/accessibility" onClick={onNavigate} className="text-sm text-navy-100 underline underline-offset-2 hover:text-white">
-          הצהרת נגישות
-        </Link>
-      </p>
+      {account ? (
+        <>
+          <UserPanel onNavigate={onNavigate} />
+          {/* 6c: the accessibility statement, from every screen (on a computer: in the top-bar user menu). */}
+          <p className="px-6 pb-5">
+            <Link to="/accessibility" onClick={onNavigate} className="text-sm text-navy-100 underline underline-offset-2 hover:text-white">
+              הצהרת נגישות
+            </Link>
+          </p>
+        </>
+      ) : null}
     </>
   );
 }
@@ -197,7 +205,7 @@ export function AppShell() {
 
       <Modal open={menuOpen} onClose={closeMenu} title="תפריט" placement="side">
         <div className="flex min-h-full flex-col bg-navy-900">
-          <SideNavContent onNavigate={closeMenu} />
+          <SideNavContent onNavigate={closeMenu} account />
           <div className="px-3 pb-6">
             <button
               type="button"

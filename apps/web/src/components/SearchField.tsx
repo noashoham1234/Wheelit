@@ -16,8 +16,11 @@ export function SearchField({
   onChange,
   id: givenId,
   className = 'flex flex-1 flex-col gap-1.5',
+  hideLabel = false,
 }: {
   label: string;
+  /** The label only for screen readers (2026-12-22: "מחלקות" – the placeholder says it on screen). */
+  hideLabel?: boolean;
   placeholder?: string;
   /** The committed (trimmed) search text. */
   value: string | undefined;
@@ -41,7 +44,7 @@ export function SearchField({
   }
   return (
     <div className={className}>
-      <label htmlFor={id} className="font-medium text-navy-900">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'font-medium text-navy-900'}>
         {label}
       </label>
       <div className="relative">

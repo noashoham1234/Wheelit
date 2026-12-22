@@ -48,7 +48,7 @@ function useSignOutEverywhere() {
 
 /**
  * Name, role and account actions at the end of the side menu (2026-12-02: on a
- * phone the only place for them; a computer also has HeaderUserMenu).
+ * phone the only place for them; since 2026-12-22 a computer has them only in HeaderUserMenu).
  */
 export function UserPanel({ onNavigate }: { onNavigate?: () => void }) {
   const auth = useAuth();
@@ -87,7 +87,8 @@ export function UserPanel({ onNavigate }: { onNavigate?: () => void }) {
 
 /**
  * Name + role in the top bar (left corner; computers only since 2026-12-02). A click
- * opens a small menu: "החלפת סיסמה", "יציאה מכל המכשירים", "יציאה". Closes with Escape, a click outside, or after a choice.
+ * opens a small menu: "החלפת סיסמה", "יציאה מכל המכשירים", "יציאה", "הצהרת נגישות" (the only place for them on a computer
+ * since 2026-12-22). Closes with Escape, a click outside, or after a choice.
  */
 export function HeaderUserMenu() {
   const auth = useAuth();
@@ -171,6 +172,11 @@ export function HeaderUserMenu() {
             <LogOut aria-hidden="true" className="size-5 text-navy-500" />
             יציאה
           </button>
+          <div className="mt-1 border-t border-navy-100 pt-1">
+            <Link to="/accessibility" onClick={close} className={`${itemClass} text-sm`}>
+              הצהרת נגישות
+            </Link>
+          </div>
         </div>
       ) : null}
       {everywhere.dialog}

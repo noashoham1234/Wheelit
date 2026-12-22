@@ -60,7 +60,7 @@ export class PlacesService {
 
   async overview(): Promise<PlacesOverview> {
     const modelSelect = { model: { select: { id: true, name: true, sortOrder: true } } } as const;
-    const [departments, storageRooms, assignedChairs, storedChairs] = await Promise.all([
+    const [departments, storageRooms, assignedChairs, storedChairs, withoutChair] = await Promise.all([
       this.prisma.department.findMany({
         include: { location: true, _count: { select: { patients: { where: { active: true } } } } },
         orderBy: [{ active: 'desc' }, { sortOrder: 'asc' }],
@@ -72,8 +72,10 @@ export class PlacesService {
       }),
       this.prisma.wheelchair.findMany({
         where: { lifecycle: 'active', storageLocationId: { not: null }, assignments: { none: { endedAt: null } } },
-        select: { storageLocationId: true, ...modelSelect },
+        select: { storageLocationId: true, condition: true, ...modelSelect },
       }),
+      // Patients in the institution with no active assignment (own or temporary chair).
+      this.prisma.patient.groupBy({ by: ['departmentId'], where: { active: true, assignments: { none: { endedAt: null } } }, _count: { _all: true } }),
     ]);
     const modelsIn = (pairs: Array<[string, ModelRef]>, key: string) => pairs.filter(([k]) => k === key).map(([, m]) => m);
     const assigned = assignedChairs.map((a) => [a.patient.departmentId, a.wheelchair.model] as [string, ModelRef]);
@@ -90,12 +92,15 @@ export class PlacesService {
           locationId: d.location!.id,
           activePatients: d._count.patients,
           chairs: models.length,
+          withoutChair: withoutChair.find((w) => w.departmentId === d.id)?._count._all ?? 0,
           byModel: countByModel(models),
         };
       }),
       storageRooms: storageRooms.map((l) => {
         const models = modelsIn(stored, l.id);
-        return { id: l.id, name: l.name, floor: l.floor, color: l.color, active: l.active, chairs: models.length, byModel: countByModel(models) };
+        const here = storedChairs.filter((c) => c.storageLocationId === l.id);
+        const inRepair = here.filter((c) => c.condition === 'in_repair').length;
+        return { id: l.id, name: l.name, floor: l.floor, color: l.color, active: l.active, chairs: models.length, available: models.length - inRepair, inRepair, byModel: countByModel(models) };
       }),
     };
   }

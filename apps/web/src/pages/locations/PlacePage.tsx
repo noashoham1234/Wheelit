@@ -1,10 +1,11 @@
 import { placeInkOnWhite, placeTextColor } from '@galgalook/shared';
-import { ChevronLeft, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronLeft, Pencil, Power, UserPlus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useWheelchairList } from '../../api/hooks.ts';
 import { usePlaces } from '../../api/patients.ts';
 import { useCan } from '../../auth/useCan.ts';
+import { ActionMenu } from '../../components/ActionMenu.tsx';
 import { ChairTitle } from '../../components/ChairTitle.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
@@ -12,6 +13,7 @@ import { cardClass } from '../../components/ui.ts';
 import { useIsPhone } from '../../lib/device.ts';
 import { DepartmentBoard } from '../assignments/DepartmentBoard.tsx';
 import { PatientDialog } from '../patients/PatientDialog.tsx';
+import { PlaceDialog, useSetPlaceActive, type PlaceEditing, type PlaceKind } from './PlaceDialog.tsx';
 
 interface PlaceHeader {
   name: string;
@@ -34,7 +36,7 @@ interface BannerAction {
  * color is too light to read on white). Text on the banner is white on a dark color and dark on a
  * light one (`placeTextColor`). Phones show the button as an icon only.
  */
-function PlaceBanner({ place, facts, action }: { place: PlaceHeader; facts: string[]; action?: BannerAction | null }) {
+function PlaceBanner({ place, facts, action, menu }: { place: PlaceHeader; facts: string[]; action?: BannerAction | null; menu?: ReactNode }) {
   const phone = useIsPhone();
   const parts = [...(place.floor ? [`קומה ${place.floor}`] : []), ...facts, ...(place.active ? [] : ['מושבת/ת'])];
   const Icon = action?.icon;
@@ -68,6 +70,12 @@ function PlaceBanner({ place, facts, action }: { place: PlaceHeader; facts: stri
           <Icon aria-hidden="true" className={phone ? 'size-6' : 'size-5'} />
           {phone ? null : action.label}
         </button>
+      ) : null}
+      {/* Editing the place (2026-12-22: moved here from the ⋮ of its card on "מחלקות"). */}
+      {menu ? (
+        <div data-place-menu className="shrink-0 rounded-lg bg-white text-navy-900 shadow">
+          {menu}
+        </div>
       ) : null}
     </div>
   );
@@ -124,7 +132,30 @@ export function PlacePage() {
   const { kind, id } = useParams();
   const places = usePlaces();
   const canAddPatient = useCan('patients.edit');
+  const canEditPlace = useCan('catalogs.edit');
+  const setActive = useSetPlaceActive();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<PlaceEditing | null>(null);
+  /** "עריכת שם, קומה וצבע" and "השבתה" / "הפעלה מחדש" (places are never deleted), only with catalogs.edit. */
+  const placeMenu = (placeKind: PlaceKind, place: { id: string; name: string; floor: string | null; color: string; active: boolean }) =>
+    canEditPlace ? (
+      <ActionMenu
+        label={`פעולות עבור ${place.name}`}
+        items={[
+          { label: 'עריכת שם, קומה וצבע', icon: Pencil, onSelect: () => setEditing({ kind: placeKind, ...place }) },
+          place.active
+            ? { label: 'השבתה', icon: Power, danger: true, onSelect: () => void setActive(placeKind, place.id, place.name, false) }
+            : { label: 'הפעלה מחדש', icon: Power, onSelect: () => void setActive(placeKind, place.id, place.name, true) },
+        ]}
+      />
+    ) : null;
+  const editDialog = editing ? (
+    <PlaceDialog
+      editing={editing}
+      usedColors={(editing.kind === 'departments' ? places.data?.departments : places.data?.storageRooms)?.map((p) => p.color) ?? []}
+      onClose={() => setEditing(null)}
+    />
+  ) : null;
   if (places.isPending) return <><LoadingState /></>;
   if (places.isError) return <><ErrorState onRetry={() => void places.refetch()} /></>;
 
@@ -137,9 +168,11 @@ export function PlacePage() {
           place={d}
           facts={[patientsLabel(d.activePatients), chairsLabel(d.chairs)]}
           action={canAddPatient && d.active ? { label: 'הוספת מטופל/ת', icon: UserPlus, onClick: () => setAdding(true) } : null}
+          menu={placeMenu('departments', d)}
         />
         <DepartmentBoard departmentId={d.id} />
         {adding ? <PatientDialog patient={null} fixedDepartmentId={d.id} onClose={() => setAdding(false)} /> : null}
+        {editDialog}
       </>
     );
   }
@@ -147,8 +180,9 @@ export function PlacePage() {
   if (!s) return <><EmptyState title="המקום לא נמצא" /></>;
   return (
     <>
-      <PlaceBanner place={{ ...s, locationId: s.id }} facts={[chairsLabel(s.chairs)]} />
+      <PlaceBanner place={{ ...s, locationId: s.id }} facts={[chairsLabel(s.chairs)]} menu={placeMenu('storage', s)} />
       <StorageChairs locationId={s.id} />
+      {editDialog}
     </>
   );
 }

@@ -100,7 +100,8 @@ test('phone screens', async ({ page }, testInfo) => {
   // Places, accessories.
   await page.goto('/locations');
   await shot(page, 'locations');
-  await page.getByRole('button', { name: /^פעולות עבור / }).first().click();
+  await page.locator('[data-place-row]').first().getByRole('link').click();
+  await page.locator('[data-place-menu]').getByRole('button').click();
   await shot(page, 'location-actions', false);
   await page.getByRole('button', { name: 'עריכת שם, קומה וצבע' }).click();
   await shot(page, 'location-edit', false);

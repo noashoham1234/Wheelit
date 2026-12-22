@@ -126,7 +126,17 @@ test('no WCAG 2.0 AA violations on any screen of the app (physio manager – see
     await scan(page, 'תפריט (טלפון)', found);
     await page.keyboard.press('Escape');
   }
+  if (!isMobile) {
+    // The top bar's user menu, open (2026-12-22: the account items and the accessibility statement on a computer).
+    await page.getByRole('button', { name: /תפריט החשבון/ }).click();
+    await scan(page, 'תפריט המשתמש (פס עליון)', found);
+    await page.keyboard.press('Escape');
+  }
   await page.goto(`/locations/department/${departmentId}`);
+  // The place menu in the colored title (2026-12-22: editing a place moved here from "מחלקות").
+  await page.locator('[data-place-menu]').getByRole('button').click();
+  await scan(page, 'דף מחלקה – תפריט עריכה', found);
+  await page.keyboard.press('Escape');
   await page.locator('[data-banner-action]').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await scan(page, 'הוספת מטופל/ת (חלון)', found);
@@ -165,8 +175,10 @@ test('"הצהרת נגישות" is public, linked from the login screen and the 
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByTestId('toasts')).toContainText('נשמר.');
 
-  // From the side menu.
+  // On a computer: from the top bar's user menu (2026-12-22 – no longer at the bottom of the side bar).
   await page.goto('/wheelchairs');
+  await expect(page.getByRole('navigation', { name: 'ניווט ראשי' }).locator('xpath=ancestor::aside').getByRole('link', { name: 'הצהרת נגישות' })).toHaveCount(0);
+  await page.getByRole('button', { name: /תפריט החשבון/ }).click();
   await page.getByRole('link', { name: 'הצהרת נגישות' }).click();
   const coordinator = page.locator('[data-coordinator]');
   await expect(coordinator).toContainText('רכזת נגישות לבדיקה');

@@ -99,45 +99,85 @@ test('the chair list finds a chair by the patient name', async ({ page }) => {
   await expect(page.getByRole('link', { name: /WC-\d+ – הדגמה מטופל\/ת 01/ }).filter({ visible: true })).toHaveCount(1);
 });
 
-test('"מחלקות": cards with floor, patients and chairs (no per-model rows); adding a storage room with a floor', async ({ page }, testInfo) => {
+test('"מחלקות" (2026-12-22): compact rows – color stripe, counts, "X בלי כיסא"; no ⋮; editing and deactivating on the place page; adding a storage room', async ({ page }, testInfo) => {
   const name = `מחסן בדיקה ${testInfo.project.name}`;
   await loginViaApi(page, PHYSIO);
   await page.goto('/locations');
   const departments = page.getByRole('region', { name: 'מחלקות' });
-  await expect(departments.getByRole('heading', { level: 3 })).toHaveCount(10);
-  const odem = departments.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'אודם', exact: true }) });
-  // No floor entered → nothing about the floor; a colored strip (gemstone color) with readable text.
-  await expect(odem).not.toContainText('קומה');
-  await expect(odem).toHaveAttribute('data-place-color', '#c62828');
-  const yahalom = departments.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'יהלום', exact: true }) });
-  await expect(yahalom.getByRole('heading', { name: 'יהלום' })).toHaveCSS('color', 'rgb(11, 26, 46)');
-  await expect(odem).toContainText(/\d+ מטופלים · \d+ כיסאות/);
-  await expect(odem).not.toContainText('פעילים');
-  // Statistics per model are on the dashboard only (2026-12-02).
-  await expect(odem.getByRole('list', { name: 'לפי דגם' })).toHaveCount(0);
-  // A department page has no chart either.
-  await odem.getByRole('link', { name: 'אודם', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'אודם' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'כיסאות לפי דגם' })).toHaveCount(0);
+  const rows = departments.locator('[data-place-row]');
+  await expect(rows).toHaveCount(10);
+  // The search: no title above it – the words are in the field (placeholder) and for screen readers (its label).
+  const search = page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' });
+  await expect(search).toHaveAttribute('placeholder', 'חיפוש מטופל/ת לפי שם');
+  await expect(page.locator('label[for="patient-search"]')).toHaveClass(/sr-only/);
+  // "מחלקות" is said once (the page title); the section title is for screen readers. "מחסנים" is shown.
+  await expect(departments.getByRole('heading', { name: 'מחלקות' })).toHaveClass(/sr-only/);
+  await expect(page.getByRole('region', { name: 'מחסנים' }).getByRole('heading', { name: 'מחסנים' })).not.toHaveClass(/sr-only/);
+  // No ⋮ on the rows.
+  await expect(page.getByRole('button', { name: /^פעולות עבור/ })).toHaveCount(0);
 
-  await page.goto('/locations');
-  // "הוספת מחלקה" above the departments, "הוספת מחסן" above the storage rooms.
-  await expect(page.getByRole('button', { name: 'הוספת מחלקה', exact: true })).toBeVisible();
-  // The ⋮ of a card opens above everything (the card no longer cuts it).
-  await page.getByRole('button', { name: 'פעולות עבור אודם' }).click();
+  const odem = page.locator('[data-place-row="אודם"]');
+  // A thin stripe in the gemstone color on the right (RTL start); no floor entered → nothing about the floor.
+  await expect(odem.locator('[data-place-color]')).toHaveAttribute('data-place-color', '#c62828');
+  const stripe = (await odem.locator('[data-place-color]').boundingBox())!;
+  const row = (await odem.getByRole('link').boundingBox())!;
+  expect(stripe.width).toBeLessThanOrEqual(10);
+  expect(Math.abs(stripe.x + stripe.width - (row.x + row.width))).toBeLessThanOrEqual(2);
+  // Compact: one short row.
+  expect(row.height).toBeLessThan(100);
+  await expect(odem).not.toContainText('קומה');
+  await expect(odem.locator('[data-place-facts]')).toContainText(/\d+ מטופלים · (\d+ כיסאות|כיסא אחד)/);
+  // The link is named by the department; the counts are its description.
+  await expect(odem.getByRole('link', { name: 'אודם', exact: true })).toHaveAccessibleDescription(/מטופלים/);
+
+  // "X בלי כיסא" exactly where the server counts patients in the institution without a chair
+  // (again after a fresh reload if another test changed a department in between).
+  const login = await page.request.post('/api/v1/auth/login', { headers: { 'x-galgalook-client': 'web' }, data: PHYSIO });
+  const headers = { 'x-galgalook-client': 'web', Authorization: `Bearer ${(await login.json()).accessToken}` };
+  await expect(async () => {
+    const places = (await (await page.request.get('/api/v1/places', { headers })).json()) as { departments: Array<{ name: string; withoutChair: number }> };
+    await page.reload();
+    await expect(rows).toHaveCount(10, { timeout: 5000 });
+    expect(places.departments.some((d) => d.withoutChair > 0)).toBe(true);
+    for (const d of places.departments) {
+      const mark = page.locator(`[data-place-row="${d.name}"] [data-without-chair]`);
+      if (d.withoutChair > 0) await expect(mark).toHaveText(`${d.withoutChair} בלי כיסא`, { timeout: 1000 });
+      else await expect(mark).toHaveCount(0, { timeout: 1000 });
+    }
+  }).toPass({ timeout: 30_000 });
+  // Storage rooms: the free chairs (+ in repair, when any).
+  await expect(page.locator('[data-place-row="מחסן פיזיותרפיה"] [data-place-facts]')).toContainText(/\d+ כיסאות פנויים|כיסא פנוי אחד|אין כיסאות פנויים/);
+
+  // Columns by width: one on a phone, 2 on a 1280 px computer, 3 on a wide screen.
+  const columns = () => rows.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size);
+  if (testInfo.project.name === 'phone') expect(await columns()).toBe(1);
+  else {
+    expect(await columns()).toBe(2);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect.poll(columns).toBe(3);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  // The whole row opens the department page; editing is there (⋮ in the colored title).
+  await odem.getByRole('link').click({ position: { x: 30, y: 20 } });
+  await expect(page.getByRole('heading', { level: 1, name: 'אודם' })).toBeVisible();
+  await page.locator('[data-place-menu]').getByRole('button', { name: 'פעולות עבור אודם' }).click();
   const edit = page.getByRole('button', { name: 'עריכת שם, קומה וצבע' });
   await expect(edit).toBeVisible();
   const box = (await edit.boundingBox())!;
   const viewport = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-  // Nothing covers the item: the point in its middle is the item itself.
-  expect(await edit.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-  })).toBe(true);
+  await edit.click();
+  await expect(page.getByRole('dialog', { name: 'עריכת אודם' }).getByLabel('שם המחלקה')).toHaveValue('אודם');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'הוספת מחסן', exact: true }).click();
+
+  // Adding a storage room: the small dark button next to "מחסנים".
+  await page.goto('/locations');
+  const addStorage = page.getByRole('button', { name: 'הוספת מחסן', exact: true });
+  await expect(page.getByRole('button', { name: 'הוספת מחלקה', exact: true })).toBeVisible();
+  expect(await addStorage.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(27, 51, 84)');
+  await addStorage.click();
   const dialog = page.getByRole('dialog', { name: 'הוספת מחסן' });
   await dialog.getByLabel('שם המחסן').fill(name);
   await dialog.getByLabel('קומה').fill('מינוס 1');
@@ -145,9 +185,24 @@ test('"מחלקות": cards with floor, patients and chairs (no per-model rows);
   await expect(dialog.getByRole('radio', { name: 'טאופ' })).toBeChecked();
   await dialog.getByText('חאקי בהיר').click();
   await dialog.getByRole('button', { name: 'שמירה' }).click();
-  const card = page.getByRole('region', { name: 'מחסנים' }).getByRole('listitem').filter({ hasText: name });
-  await expect(card).toContainText('קומה מינוס 1');
-  await expect(card).toHaveAttribute('data-place-color', '#c2b8a3');
+  const added = page.locator(`[data-place-row="${name}"]`);
+  await expect(added).toContainText('קומה מינוס 1');
+  await expect(added).toContainText('אין כיסאות פנויים');
+  await expect(added.locator('[data-place-color]')).toHaveAttribute('data-place-color', '#c2b8a3');
+  // Its page: change the floor, then deactivate it (an empty storage room may be).
+  await added.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('button', { name: `פעולות עבור ${name}` }).click();
+  await page.getByRole('button', { name: 'עריכת שם, קומה וצבע' }).click();
+  const editDialog = page.getByRole('dialog', { name: `עריכת ${name}` });
+  await editDialog.getByLabel('קומה').fill('2');
+  await editDialog.getByRole('button', { name: 'שמירה' }).click();
+  await expect(page.locator('[data-place-facts]')).toContainText('קומה 2');
+  await page.getByRole('button', { name: `פעולות עבור ${name}` }).click();
+  await page.locator('[data-action-menu]').getByRole('button', { name: 'השבתה' }).click();
+  await expect(page.locator('[data-place-facts]')).toContainText('מושבת/ת');
+  await page.goto('/locations');
+  await expect(page.locator(`[data-place-row="${name}"]`)).toContainText('מושבת/ת');
 });
 
 test('management: departments and patients are view-only (actions not shown at all)', async ({ page }) => {
@@ -232,8 +287,8 @@ test('stars: a physiotherapist marks own departments; they come first and "המ�
   // Its own physiotherapist per project (stars are per user; projects run in parallel).
   await loginViaApi(page, starUser(testInfo));
   await page.goto('/locations');
-  const cards = page.getByRole('region', { name: 'מחלקות' }).getByRole('listitem');
-  const star = (name: string) => cards.filter({ has: page.getByRole('heading', { name, exact: true }) }).locator('[data-star]');
+  const cards = page.getByRole('region', { name: 'מחלקות' }).locator('[data-place-row]');
+  const star = (name: string) => page.locator(`[data-place-row="${name}"] [data-star]`);
   // Start from no stars.
   for (const s of await page.locator('[data-star="on"]').all()) {
     await s.click();
@@ -245,13 +300,14 @@ test('stars: a physiotherapist marks own departments; they come first and "המ�
   await expect(page.getByText('שוהם נוספה למחלקות שלך.')).toBeVisible();
   // "המחלקות שלי" is on by default: only the starred department, and the storage rooms.
   await expect(page.getByRole('button', { name: 'המחלקות שלי', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards.getByRole('heading', { level: 3 })).toHaveText(['שוהם']);
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute('data-place-row', 'שוהם');
   // Storage rooms always (other tests may add more than the 3 real ones).
-  await expect(page.getByRole('region', { name: 'מחסנים' }).getByRole('heading', { name: 'מחסן מבואה', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'מחסנים' }).locator('[data-place-row="מחסן מבואה"]')).toBeVisible();
   // All departments: the starred one first.
   await page.getByRole('button', { name: 'כל המחלקות', exact: true }).click();
-  await expect(cards.getByRole('heading', { level: 3 }).first()).toHaveText('שוהם');
-  await expect(cards.getByRole('heading', { level: 3 })).toHaveCount(10);
+  await expect(cards.first()).toHaveAttribute('data-place-row', 'שוהם');
+  await expect(cards).toHaveCount(10);
   // Remembered after a reload; kept on the server (another device sees the star).
   await page.reload();
   await expect(page.getByRole('button', { name: 'כל המחלקות', exact: true })).toHaveAttribute('aria-pressed', 'true');

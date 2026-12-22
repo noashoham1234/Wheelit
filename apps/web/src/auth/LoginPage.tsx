@@ -5,17 +5,18 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../api/http.ts';
-import { useAppSettings } from '../api/settings.ts';
 import { Field } from '../components/Field.tsx';
 import { LoadingState } from '../components/States.tsx';
 import { buttonClass, inputClass } from '../components/ui.ts';
 import { AuthPageLayout, FormAlert } from './AuthPageLayout.tsx';
 import { PasswordInput } from './PasswordInput.tsx';
-import { rememberMeHint } from './rememberMeHint.ts';
 import { safeNextPath } from './safeNextPath.ts';
 import { login } from './session.ts';
 import { useAuth } from './useAuth.ts';
 import { useFocusFirstError } from '../lib/focusError.ts';
+
+/** Under "זכור אותי במכשיר הזה" (2026-12-22: short – the length of the session is a server setting). */
+const REMEMBER_ME_HINT = 'לא לסמן במחשב משותף';
 
 export function LoginPage() {
   const auth = useAuth();
@@ -23,9 +24,6 @@ export function LoginPage() {
   const navigate = useNavigate();
   const next = safeNextPath(params.get('next'));
   const [serverError, setServerError] = useState<string | null>(null);
-  // Session lengths come from the server settings (REMEMBER_ME_DAYS).
-  const settings = useAppSettings();
-  const rememberHint = rememberMeHint(settings.data?.rememberMeDays);
 
   const {
     register,
@@ -87,7 +85,7 @@ export function LoginPage() {
             זכור אותי במכשיר הזה
           </label>
           <p id="remember-hint" className="text-sm text-navy-600">
-            {rememberHint}
+            {REMEMBER_ME_HINT}
           </p>
         </div>
         <button type="submit" className={buttonClass('primary', 'w-full')} disabled={isSubmitting}>

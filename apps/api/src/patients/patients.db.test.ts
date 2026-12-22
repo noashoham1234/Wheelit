@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { DepartmentOverview, PatientListItem, WheelchairListItem } from '@galgalook/shared';
+import type { DepartmentOverview, PatientListItem, StorageRoomOverview, WheelchairListItem } from '@galgalook/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, loginAs } from '../../test/app.ts';
 import { clearTestDatabase, testDatabaseUrl } from '../../test/db.ts';
@@ -154,6 +154,28 @@ describe('places ("מחלקות ומיקומים")', () => {
     }
     const chairs = [...body.departments, ...body.storageRooms].reduce((s: number, p: { chairs: number }) => s + p.chairs, 0);
     expect(chairs).toBe(42 - (await prisma.wheelchair.count({ where: { lifecycle: 'retired' } })));
+  });
+
+  it('overview (2026-12-22): "בלי כיסא" per department and "פנויים" / "בתיקון" per storage room match the database', async () => {
+    const { body } = await board.get('/places');
+    for (const d of body.departments as DepartmentOverview[]) {
+      const expected = await prisma.patient.count({ where: { departmentId: d.id, active: true, assignments: { none: { endedAt: null } } } });
+      expect(d.withoutChair, d.name).toBe(expected);
+      expect(d.withoutChair).toBeLessThanOrEqual(d.activePatients);
+    }
+    expect((body.departments as DepartmentOverview[]).some((d) => d.withoutChair > 0)).toBe(true);
+    for (const s of body.storageRooms as StorageRoomOverview[]) {
+      const stored = { lifecycle: 'active' as const, storageLocationId: s.id, assignments: { none: { endedAt: null } } };
+      expect(s.available, s.name).toBe(await prisma.wheelchair.count({ where: { ...stored, condition: 'ready' } }));
+      expect(s.inRepair, s.name).toBe(await prisma.wheelchair.count({ where: { ...stored, condition: 'in_repair' } }));
+      expect(s.available + s.inRepair).toBe(s.chairs);
+    }
+    // A new patient (no chair yet) is counted at once.
+    const ruby = await departmentId('אודם');
+    const before = (body.departments as DepartmentOverview[]).find((d) => d.id === ruby)!.withoutChair;
+    expect((await physio.post('/patients', await form({ firstName: 'חדש', lastName: 'בלי כיסא', departmentId: ruby }))).status).toBe(201);
+    const after = (await board.get('/places')).body.departments.find((d: DepartmentOverview) => d.id === ruby).withoutChair;
+    expect(after).toBe(before + 1);
   });
 
   it('dashboard: per-department counts per model match the chairs', async () => {

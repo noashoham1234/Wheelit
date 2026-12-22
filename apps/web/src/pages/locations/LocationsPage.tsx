@@ -1,17 +1,10 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { createPlaceSchema, defaultPlaceColor, placeTextColor, type CreatePlaceInput } from '@galgalook/shared';
-import { Building2, Pencil, Plus, Power, Star, Warehouse } from 'lucide-react';
+import { ChevronLeft, Plus, Star } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/http.ts';
-import { useAddPlace, usePlaces, useUpdatePlace } from '../../api/patients.ts';
+import { usePlaces } from '../../api/patients.ts';
 import { setMyDepartments } from '../../auth/session.ts';
 import { useCan } from '../../auth/useCan.ts';
-import { ActionMenu } from '../../components/ActionMenu.tsx';
-import { Field } from '../../components/Field.tsx';
-import { Modal, ModalBody, ModalFooter, modalFormClass } from '../../components/Modal.tsx';
-import { PlaceColorPicker } from '../../components/PlaceColor.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { MyDepartmentsToggle } from '../../components/MyDepartmentsToggle.tsx';
 import { useMyDepartments } from '../../lib/myDepartments.ts';
@@ -19,134 +12,77 @@ import { ErrorState, LoadingState } from '../../components/States.tsx';
 import { SearchField } from '../../components/SearchField.tsx';
 import { PatientSearchResults } from './PatientSearchResults.tsx';
 import { useToast } from '../../components/toast-context.ts';
-import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
-import { useFocusFirstError } from '../../lib/focusError.ts';
+import { buttonClass } from '../../components/ui.ts';
 import { SCREENS } from '../../app/screens.ts';
+import { PlaceDialog, PLACE_KIND_WORDS, type PlaceEditing, type PlaceKind } from './PlaceDialog.tsx';
 
-type Kind = 'departments' | 'storage';
-type Editing = { kind: Kind; id?: string; name?: string; floor?: string | null; color?: string } | null;
-
-const KIND_WORDS = {
-  departments: { one: 'מחלקה', add: 'הוספת מחלקה' },
-  storage: { one: 'מחסן', add: 'הוספת מחסן' },
-} as const;
-
-/** Add (no id) or edit (id) a department / storage room: name, floor and color. */
-function PlaceDialog({ editing, usedColors, onClose }: { editing: NonNullable<Editing>; usedColors: string[]; onClose: () => void }) {
-  const colorKind = editing.kind === 'departments' ? 'department' : 'storage';
-  const [color, setColor] = useState(editing.color ?? defaultPlaceColor(colorKind, usedColors));
-  const add = useAddPlace();
-  const update = useUpdatePlace();
-  const toast = useToast();
-  const {
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors, isSubmitting, submitCount },
-  } = useForm<CreatePlaceInput>({
-    shouldFocusError: false,
-    resolver: zodResolver(createPlaceSchema),
-    defaultValues: { name: editing.name ?? '', floor: editing.floor ?? '' },
-  });
-  const word = KIND_WORDS[editing.kind].one;
-
-  useFocusFirstError(submitCount);
-
-  const onSubmit = handleSubmit(async (values) => {
-    const input = { name: values.name, floor: values.floor ?? null, color };
-    try {
-      if (editing.id) await update.mutateAsync({ kind: editing.kind, id: editing.id, input });
-      else await add.mutateAsync({ kind: editing.kind, input });
-      toast.show(editing.id ? 'נשמר.' : `${word} "${values.name}" נוספ${editing.kind === 'departments' ? 'ה' : ''}.`, 'success');
-      onClose();
-    } catch (error) {
-      setError('name', { message: error instanceof ApiError ? error.message : 'השמירה נכשלה. נסו שוב.' });
-    }
-  });
-
-  return (
-    <Modal open onClose={onClose} title={editing.id ? `עריכת ${editing.name}` : KIND_WORDS[editing.kind].add}>
-      <form onSubmit={onSubmit} noValidate className={modalFormClass}>
-        <ModalBody className="space-y-4 pt-2">
-        <Field label={`שם ה${word}`} required error={errors.name?.message}>
-          {(p) => <input {...p} {...register('name')} className={inputClass} autoComplete="off" data-autofocus />}
-        </Field>
-        <Field label="קומה" hint='רשות. למשל "2", "קרקע" או "מינוס 1".' error={errors.floor?.message}>
-          {(p) => <input {...p} {...register('floor')} className={inputClass} autoComplete="off" />}
-        </Field>
-        <PlaceColorPicker kind={colorKind} value={color} onChange={setColor} />
-        {editing.kind === 'departments' && !editing.id ? (
-          <p className="text-sm text-navy-600">כל מחלקה היא גם מיקום: כיסאות של מטופלי המחלקה יוצגו במיקום הזה.</p>
-        ) : null}
-        </ModalBody>
-        <ModalFooter>
-          <button type="button" className={buttonClass('secondary')} onClick={onClose}>
-            ביטול
-          </button>
-          <button type="submit" className={buttonClass('primary')} disabled={isSubmitting}>
-            {isSubmitting ? 'שומרים…' : 'שמירה'}
-          </button>
-        </ModalFooter>
-      </form>
-    </Modal>
-  );
-}
-
-function PlaceCard({
+/**
+ * One place as a compact row (2026-12-22, approved mockup): a thin stripe in the place color on the
+ * start side, the name, and under it the counts (+ the orange "X בלי כיסא" mark). The whole row opens
+ * the place page; editing and deactivating are there (no ⋮ here). The link is named by the place name
+ * only – the counts are its description.
+ */
+function PlaceRow({
+  href,
   name,
   floor,
   color,
   active,
   facts,
-  chairs,
+  warning,
   star,
-  actions,
-  href,
 }: {
-  /** The place page (the whole card opens it; the links and the menu inside keep working). */
   href: string;
   name: string;
   floor: string | null;
   color: string;
   active: boolean;
-  facts?: string;
-  chairs: string;
+  facts: string[];
+  warning?: string;
   /** The star of "המחלקות שלי" (physiotherapists, departments only). */
   star?: ReactNode;
-  actions: ReactNode;
 }) {
+  const id = `place-${href.split('/').pop()}`;
+  const parts = [...(floor ? [`קומה ${floor}`] : []), ...facts];
   return (
-    <li className={`${active ? cardClass : cardClass.replace('bg-white', 'bg-navy-50')} relative flex flex-col overflow-hidden hover:shadow-md`} data-place-color={color}>
-      {/* Colored top strip: the text color is chosen for contrast (white or dark). */}
-      <div className="flex items-start gap-2 px-4 py-3" style={{ backgroundColor: color, color: placeTextColor(color) }}>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-xl font-bold">
-            {/* Stretched link: covers the whole card. */}
-            <Link to={href} className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-4 focus-visible:after:ring-teal-600">
-              {name}
-            </Link>
-          </h3>
-          {floor ? <p>קומה {floor}</p> : null}
-        </div>
-        {star}
-        {actions ? <div className="relative z-10 rounded-lg bg-white/90 text-navy-900">{actions}</div> : null}
-      </div>
-      {active ? null : (
-        <span className="mx-4 mt-3 inline-block self-start rounded-full bg-slate-100 px-2.5 py-0.5 text-sm text-slate-700 ring-1 ring-slate-200 ring-inset">
-          מושבת/ת
+    <li className="relative" data-place-row={name}>
+      <Link
+        to={href}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-facts`}
+        className={`relative flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border border-navy-100 py-2.5 ps-5 shadow-sm hover:border-navy-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600 ${star ? 'pe-20' : 'pe-10'} ${active ? 'bg-white' : 'bg-navy-50'}`}
+      >
+        <span aria-hidden="true" data-place-color={color} className="absolute inset-y-0 start-0 w-2" style={{ backgroundColor: color }} />
+        <span className="min-w-0 flex-1">
+          <span id={`${id}-name`} className="block text-lg leading-tight font-bold text-navy-950">
+            {name}
+          </span>
+          <span id={`${id}-facts`} data-place-facts className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-700">
+            <span>
+              {parts.map((part, i) => (
+                <span key={part} className="whitespace-nowrap">
+                  {i > 0 ? ' · ' : null}
+                  {part}
+                </span>
+              ))}
+            </span>
+            {warning ? (
+              <span data-without-chair className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-orange-800 ring-1 ring-orange-200 ring-inset">
+                {warning}
+              </span>
+            ) : null}
+            {active ? null : (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs whitespace-nowrap text-slate-700 ring-1 ring-slate-200 ring-inset">מושבת/ת</span>
+            )}
+          </span>
         </span>
-      )}
-      {/* Statistics per model are on the dashboard only (2026-12-02). */}
-      <p className="mt-3 px-4 pb-4 text-navy-800">
-        {facts ? <span className="whitespace-nowrap">{facts} · </span> : null}
-        <span className="whitespace-nowrap">{chairs}</span>
-      </p>
+        {/* The arrow always at the far edge; a star (physiotherapists) sits between it and the text. */}
+        <ChevronLeft aria-hidden="true" className="absolute end-3 top-1/2 size-5 -translate-y-1/2 text-navy-400" />
+      </Link>
+      {star ? <div className="absolute end-8 top-1/2 -translate-y-1/2">{star}</div> : null}
     </li>
   );
 }
-
-const chairsLabel = (n: number) => (n === 1 ? 'כיסא אחד' : `${n} כיסאות`);
-const patientsLabel = (n: number) => (n === 1 ? 'מטופל/ת אחד/ת' : `${n} מטופלים`);
 
 /**
  * The star of "המחלקות שלי" on a department card (physiotherapists, 2026-12-02): marks or
@@ -162,25 +98,27 @@ function StarButton({ name, starred, onToggle }: { name: string; starred: boolea
       title={starred ? 'מהמחלקות שלי – לחיצה להסרה' : 'סימון כמחלקה שלי'}
       onClick={onToggle}
       data-star={starred ? 'on' : 'off'}
-      className="relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg bg-white/90 text-amber-500 hover:bg-white"
+      className="flex size-11 shrink-0 items-center justify-center rounded-lg text-amber-500 hover:bg-navy-50"
     >
       <Star aria-hidden="true" className="size-6" fill={starred ? 'currentColor' : 'none'} strokeWidth={starred ? 1.5 : 2} />
     </button>
   );
 }
 
+const chairsWord = (n: number) => (n === 1 ? 'כיסא אחד' : `${n} כיסאות`);
+const patientsWord = (n: number) => (n === 1 ? 'מטופל/ת אחד/ת' : `${n} מטופלים`);
+const freeWord = (n: number) => (n === 0 ? 'אין כיסאות פנויים' : n === 1 ? 'כיסא פנוי אחד' : `${n} כיסאות פנויים`);
+
 /**
- * "מחלקות" – the main screen (2026-12-02): the departments (a physiotherapist's starred
- * ones first) and the storage rooms as cards; a card opens its page with the patients
- * and their chairs. A patient search across all departments replaces the old patients
- * screen. Statistics per model are on the dashboard only.
+ * "מחלקות" – the main screen (2026-12-02; compact rows since 2026-12-22): the departments (a physiotherapist's
+ * starred ones first) and the storage rooms; a row opens its page with the patients and their chairs (editing a
+ * place is there too). A patient search across all departments replaces the old patients screen.
  */
 export function LocationsPage() {
   const places = usePlaces();
   const canEdit = useCan('catalogs.edit');
-  const update = useUpdatePlace();
   const toast = useToast();
-  const [editing, setEditing] = useState<Editing>(null);
+  const [adding, setAdding] = useState<PlaceEditing | null>(null);
   const [patientQ, setPatientQ] = useState<string | undefined>(undefined);
   const myDepartments = useMyDepartments('locations');
   const starred = new Set(myDepartments.starred);
@@ -195,40 +133,19 @@ export function LocationsPage() {
     }
   };
 
-  const setActive = async (kind: Kind, id: string, name: string, active: boolean) => {
-    try {
-      await update.mutateAsync({ kind, id, input: { active } });
-      toast.show(active ? `"${name}" הופעל/ה.` : `"${name}" הושבת/ה.`, 'success');
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : 'הפעולה נכשלה. נסו שוב.', 'error');
-    }
-  };
-
-  const actions = (kind: Kind, place: { id: string; name: string; floor: string | null; color: string; active: boolean }) =>
-    canEdit ? (
-      <ActionMenu
-        label={`פעולות עבור ${place.name}`}
-        items={[
-          { label: 'עריכת שם, קומה וצבע', icon: Pencil, onSelect: () => setEditing({ kind, ...place }) },
-          place.active
-            ? { label: 'השבתה', icon: Power, danger: true, onSelect: () => void setActive(kind, place.id, place.name, false) }
-            : { label: 'הפעלה מחדש', icon: Power, onSelect: () => void setActive(kind, place.id, place.name, true) },
-        ]}
-      />
-    ) : null;
-
-  const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4';
-  const heading = (title: string, icon: ReactNode, kind: Kind) => (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 id={`${kind}-title`} className="flex items-center gap-2 text-xl font-bold text-navy-950">
-        {icon}
+  // By width (2026-12-22): one column on a phone, 2 on a tablet / an ordinary laptop, 3 on a wide screen – a row is
+  // never narrower than 20rem, so its counts stay on one line.
+  const grid = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]';
+  /** The section bar: the title ("מחסנים" only – "מחלקות" is already the page title, so it is for screen readers) and the small dark add button. */
+  const sectionBar = (kind: PlaceKind, title: string, visibleTitle: boolean) => (
+    <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2">
+      <h2 id={`${kind}-title`} className={visibleTitle ? 'text-lg font-bold text-navy-700' : 'sr-only'}>
         {title}
       </h2>
-      {/* "הוספת מחלקה" above the departments, "הוספת מחסן" above the storage rooms (after the 4R review). */}
       {canEdit ? (
-        <button type="button" className={buttonClass('secondary')} onClick={() => setEditing({ kind })}>
-          <Plus aria-hidden="true" className="size-5" />
-          {KIND_WORDS[kind].add}
+        <button type="button" data-add-place={kind} className={buttonClass('primary', 'ms-auto min-h-10! px-3! text-sm!')} onClick={() => setAdding({ kind })}>
+          <Plus aria-hidden="true" className="size-4" />
+          {PLACE_KIND_WORDS[kind].add}
         </button>
       ) : null}
     </div>
@@ -244,11 +161,12 @@ export function LocationsPage() {
       <PageHeader title={SCREENS.locations.label} />
       <SearchField
         id="patient-search"
-        label="חיפוש מטופל/ת"
-        placeholder="חיפוש לפי שם"
+        label="חיפוש מטופל/ת לפי שם"
+        hideLabel
+        placeholder="חיפוש מטופל/ת לפי שם"
         value={patientQ}
         onChange={setPatientQ}
-        className="mb-6 flex flex-col gap-1.5 sm:max-w-md"
+        className="mb-6 flex flex-col sm:max-w-md"
       />
       {patientQ ? (
         <PatientSearchResults q={patientQ} />
@@ -259,7 +177,7 @@ export function LocationsPage() {
       ) : (
         <div className="space-y-8">
           <section aria-labelledby="departments-title">
-            {heading('מחלקות', <Building2 aria-hidden="true" className="size-6 text-teal-700" />, 'departments')}
+            {sectionBar('departments', 'מחלקות', false)}
             {myDepartments.available ? (
               <div className="mb-3">
                 <MyDepartmentsToggle state={myDepartments} />
@@ -267,46 +185,44 @@ export function LocationsPage() {
             ) : null}
             <ul className={grid}>
               {departments.map((d) => (
-                <PlaceCard
+                <PlaceRow
                   key={d.id}
                   href={`/locations/department/${d.id}`}
                   name={d.name}
                   floor={d.floor}
                   color={d.color}
                   active={d.active}
-                  facts={patientsLabel(d.activePatients)}
-                  chairs={chairsLabel(d.chairs)}
+                  facts={[patientsWord(d.activePatients), chairsWord(d.chairs)]}
+                  warning={d.withoutChair > 0 ? `${d.withoutChair} בלי כיסא` : undefined}
                   star={myDepartments.canStar ? <StarButton name={d.name} starred={starred.has(d.id)} onToggle={() => void toggleStar(d.id, d.name)} /> : null}
-                  actions={actions('departments', d)}
                 />
               ))}
             </ul>
           </section>
 
           <section aria-labelledby="storage-title">
-            {heading('מחסנים', <Warehouse aria-hidden="true" className="size-6 text-teal-700" />, 'storage')}
+            {sectionBar('storage', 'מחסנים', true)}
             <ul className={grid}>
               {places.data.storageRooms.map((s) => (
-                <PlaceCard
+                <PlaceRow
                   key={s.id}
                   href={`/locations/storage/${s.id}`}
                   name={s.name}
                   floor={s.floor}
                   color={s.color}
                   active={s.active}
-                  chairs={chairsLabel(s.chairs)}
-                  actions={actions('storage', s)}
+                  facts={[freeWord(s.available), ...(s.inRepair > 0 ? [`${s.inRepair} בתיקון`] : [])]}
                 />
               ))}
             </ul>
           </section>
         </div>
       )}
-      {editing ? (
+      {adding ? (
         <PlaceDialog
-          editing={editing}
-          usedColors={(editing.kind === 'departments' ? places.data?.departments : places.data?.storageRooms)?.map((p) => p.color) ?? []}
-          onClose={() => setEditing(null)}
+          editing={adding}
+          usedColors={(adding.kind === 'departments' ? places.data?.departments : places.data?.storageRooms)?.map((p) => p.color) ?? []}
+          onClose={() => setAdding(null)}
         />
       ) : null}
     </>

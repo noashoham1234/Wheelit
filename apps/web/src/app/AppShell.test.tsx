@@ -43,12 +43,14 @@ beforeEach(() => {
 describe('AppShell', () => {
   afterEach(() => setAuthStateForTests({ status: 'loading' }));
 
-  it('shows the logged-in user with role, and account actions', () => {
+  it('shows the logged-in user with role, and account actions (in the phone menu)', async () => {
+    const user = userEvent.setup();
     setAuthStateForTests({ status: 'authenticated', user: manager });
     renderShell();
     expect(screen.getAllByText('דנה הדגמה').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/מנהל\/ת פיזיותרפיה/).length).toBeGreaterThan(0);
-    const account = screen.getByRole('region', { name: 'החשבון שלי' });
+    await user.click(within(screen.getByRole('navigation', { name: 'ניווט מהיר' })).getByRole('button', { name: 'תפריט' }));
+    const account = within(screen.getByRole('dialog', { name: 'תפריט' })).getByRole('region', { name: 'החשבון שלי' });
     expect(within(account).getByRole('link', { name: 'החלפת סיסמה' })).toHaveAttribute('href', '/change-password');
     expect(within(account).getByRole('button', { name: 'יציאה' })).toBeInTheDocument();
   });
@@ -70,6 +72,14 @@ describe('AppShell', () => {
     const menu = document.getElementById(button.getAttribute('aria-controls')!)!;
     expect(within(menu).getByRole('link', { name: 'החלפת סיסמה' })).toHaveFocus();
     expect(within(menu).getByRole('button', { name: 'יציאה' })).toBeInTheDocument();
+    // 2026-12-22: the only place for the account items on a computer, with the accessibility statement last.
+    expect(within(menu).getAllByRole('link').concat(within(menu).getAllByRole('button')).map((e) => e.textContent)).toEqual([
+      'החלפת סיסמה',
+      'הצהרת נגישות',
+      'יציאה מכל המכשירים',
+      'יציאה',
+    ]);
+    expect(within(menu).getByRole('link', { name: 'הצהרת נגישות' })).toHaveAttribute('href', '/accessibility');
     await user.keyboard('{Escape}');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).toHaveFocus();
@@ -125,10 +135,24 @@ describe('AppShell', () => {
     view.unmount();
   });
 
-  it('the end of the menu: name, role, החלפת סיסמה, יציאה מכל המכשירים, יציאה', () => {
+  it('the computer side bar (2026-12-22): no tagline under the logo, no account area, no accessibility link', () => {
     setAuthStateForTests({ status: 'authenticated', user: manager });
     renderShell();
-    const account = screen.getByRole('region', { name: 'החשבון שלי' });
+    expect(screen.queryByText('ניהול כיסאות גלגלים')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'החשבון שלי' })).toBeNull();
+    const aside = screen.getByRole('navigation', { name: 'ניווט ראשי' }).closest('aside')!;
+    expect(within(aside).queryByRole('link', { name: 'הצהרת נגישות' })).toBeNull();
+  });
+
+  it('the end of the phone menu: name, role, החלפת סיסמה, יציאה מכל המכשירים, יציאה, then הצהרת נגישות', async () => {
+    const user = userEvent.setup();
+    setAuthStateForTests({ status: 'authenticated', user: manager });
+    renderShell();
+    await user.click(within(screen.getByRole('navigation', { name: 'ניווט מהיר' })).getByRole('button', { name: 'תפריט' }));
+    const menu = screen.getByRole('dialog', { name: 'תפריט' });
+    expect(within(menu).queryByText('ניהול כיסאות גלגלים')).toBeNull();
+    expect(within(menu).getByRole('link', { name: 'הצהרת נגישות' })).toBeInTheDocument();
+    const account = within(menu).getByRole('region', { name: 'החשבון שלי' });
     expect(within(account).getAllByRole('link').concat(within(account).getAllByRole('button')).map((e) => e.textContent)).toEqual([
       'החלפת סיסמה',
       'יציאה מכל המכשירים',

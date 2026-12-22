@@ -27,6 +27,8 @@ export interface DepartmentOverview {
   activePatients: number;
   /** Chairs assigned to the department's patients (also in repair). */
   chairs: number;
+  /** Patients in the institution with no chair at all ("X בלי כיסא" on "מחלקות", 2026-12-22). */
+  withoutChair: number;
   byModel: ModelCount[];
 }
 
@@ -39,6 +41,9 @@ export interface StorageRoomOverview {
   active: boolean;
   /** Unassigned, non-retired chairs kept there. */
   chairs: number;
+  /** Of those: ready to be given ("N כיסאות פנויים", 2026-12-22) and in repair. */
+  available: number;
+  inRepair: number;
   byModel: ModelCount[];
 }
 

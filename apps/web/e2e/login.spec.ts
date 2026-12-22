@@ -32,8 +32,15 @@ test('login: redirect, wrong password, success, reload, logout', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'כיסאות גלגלים' })).toBeVisible();
 
   // Name and role in the account panel, then log out.
+  // Phone: at the end of the menu; computer (2026-12-22): only in the top bar's user menu.
   await openAccountMenu(page);
-  const account = page.getByRole('region', { name: 'החשבון שלי' }).filter({ visible: true });
+  const headerButton = page.getByRole('button', { name: /תפריט החשבון/ });
+  let account = page.getByRole('region', { name: 'החשבון שלי' }).filter({ visible: true });
+  if (await headerButton.isVisible()) {
+    await expect(page.getByRole('region', { name: 'החשבון שלי' })).toHaveCount(0);
+    await headerButton.click();
+    account = page.locator(`[id="${await headerButton.getAttribute('aria-controls')}"]`);
+  }
   await expect(account).toContainText(ADMIN.fullName);
   await expect(account).toContainText('מנהל/ת פיזיותרפיה');
   await account.getByRole('button', { name: 'יציאה', exact: true }).click();
@@ -109,7 +116,7 @@ test('logout from the top-bar user menu (computers; a phone has it at the end of
 
 test('"זכור אותי במכשיר הזה" keeps the login for 14 days', async ({ page, context }) => {
   await page.goto('/login');
-  await expect(page.getByText('החיבור יישאר פעיל 14 יום ויתחדש בכל שימוש. לא לסמן במחשב משותף.')).toBeVisible();
+  await expect(page.getByText('לא לסמן במחשב משותף')).toBeVisible();
   await page.getByLabel('שם מלא').fill(ADMIN.fullName);
   await page.getByLabel('סיסמה', { exact: true }).fill(ADMIN.password);
   await page.getByRole('checkbox', { name: 'זכור אותי במכשיר הזה' }).check();
