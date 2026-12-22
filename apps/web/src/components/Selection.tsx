@@ -8,7 +8,7 @@ import { buttonClass } from './ui.ts';
  * button says what it is for ("בחירה להדפסת מדבקות"); on a phone it is short ("בחירה") – it is there
  * for screen readers, which cannot long-press.
  */
-export function SelectionModeButton({ on, onChange, purpose }: { on: boolean; onChange: (on: boolean) => void; purpose: 'labels' | 'barcodes' }) {
+export function SelectionModeButton({ on, onChange, purpose, className = 'min-h-11' }: { on: boolean; onChange: (on: boolean) => void; purpose: 'labels' | 'barcodes'; className?: string }) {
   const phone = useIsPhone();
   const long = purpose === 'labels' ? 'בחירה להדפסת מדבקות' : 'בחירה להדפסת ברקודים';
   return (
@@ -17,7 +17,7 @@ export function SelectionModeButton({ on, onChange, purpose }: { on: boolean; on
       aria-pressed={on}
       data-selection-mode={on ? 'on' : 'off'}
       onClick={() => onChange(!on)}
-      className={buttonClass('secondary', `min-h-11 ${on ? 'border-teal-600 bg-teal-50 text-teal-900' : ''}`)}
+      className={buttonClass('secondary', `${className} ${on ? 'border-teal-600 bg-teal-50 text-teal-900' : ''}`)}
     >
       <CheckSquare aria-hidden="true" className="size-5" />
       {on ? 'סיום הבחירה' : phone ? 'בחירה' : long}

@@ -10,9 +10,9 @@ import { ChairTitle } from '../../components/ChairTitle.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
 import { cardClass } from '../../components/ui.ts';
-import { useIsPhone } from '../../lib/device.ts';
 import { DepartmentBoard } from '../assignments/DepartmentBoard.tsx';
 import { PatientDialog } from '../patients/PatientDialog.tsx';
+import { MyDepartmentStarButton } from './MyDepartmentStar.tsx';
 import { PlaceDialog, useSetPlaceActive, type PlaceEditing, type PlaceKind } from './PlaceDialog.tsx';
 
 interface PlaceHeader {
@@ -36,17 +36,16 @@ interface BannerAction {
  * color is too light to read on white). Text on the banner is white on a dark color and dark on a
  * light one (`placeTextColor`). Phones show the button as an icon only.
  */
-function PlaceBanner({ place, facts, action, menu }: { place: PlaceHeader; facts: string[]; action?: BannerAction | null; menu?: ReactNode }) {
-  const phone = useIsPhone();
+function PlaceBanner({ place, facts, action, menu, star }: { place: PlaceHeader; facts: string[]; action?: BannerAction | null; menu?: ReactNode; star?: ReactNode }) {
   const parts = [...(place.floor ? [`קומה ${place.floor}`] : []), ...facts, ...(place.active ? [] : ['מושבת/ת'])];
   const Icon = action?.icon;
   return (
     <div
-      className="mb-4 flex items-center gap-3 rounded-xl px-4 py-3 shadow-sm sm:mb-6 sm:px-5 sm:py-4"
+      className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 shadow-sm sm:px-5 sm:py-4"
       style={{ backgroundColor: place.color, color: placeTextColor(place.color) }}
       data-place-color={place.color}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[9rem] flex-1 max-lg:order-1">
         <h1 className="text-2xl font-bold sm:text-3xl">{place.name}</h1>
         <p data-place-facts className="mt-0.5">
           {parts.map((part, i) => (
@@ -57,23 +56,30 @@ function PlaceBanner({ place, facts, action, menu }: { place: PlaceHeader; facts
           ))}
         </p>
       </div>
-      {action && Icon ? (
-        <button
-          type="button"
-          aria-label={phone ? action.label : undefined}
-          title={phone ? action.label : undefined}
-          onClick={action.onClick}
-          data-banner-action
-          className={`flex shrink-0 items-center justify-center gap-2 bg-white font-semibold shadow hover:bg-white/90 ${phone ? 'size-12 rounded-full' : 'min-h-11 rounded-lg px-4'}`}
-          style={{ color: placeInkOnWhite(place.color) }}
-        >
-          <Icon aria-hidden="true" className={phone ? 'size-6' : 'size-5'} />
-          {phone ? null : action.label}
-        </button>
-      ) : null}
+      {/* A phone: ⋮ stays by the name, the other buttons go to one row under it; a computer: one row. */}
+      <div className="flex items-center gap-2 max-lg:order-3 max-lg:basis-full lg:ms-auto">
+        {/* "המחלקה שלי" (2026-12-22: marked here, no longer on the rows of "מחלקות"). */}
+        {star}
+        {action && Icon ? (
+          <button
+            type="button"
+            onClick={action.onClick}
+            data-banner-action
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-sm font-semibold whitespace-nowrap shadow hover:bg-white/90"
+            style={{ color: placeInkOnWhite(place.color) }}
+          >
+            <Icon aria-hidden="true" className="size-5" />
+            {/* "מטופל/ת" on screen (2026-12-22), the full name for screen readers. */}
+            <span>
+              <span className="sr-only">{action.label.replace(/\S+$/, '')}</span>
+              {action.label.split(' ').at(-1)}
+            </span>
+          </button>
+        ) : null}
+      </div>
       {/* Editing the place (2026-12-22: moved here from the ⋮ of its card on "מחלקות"). */}
       {menu ? (
-        <div data-place-menu className="shrink-0 rounded-lg bg-white text-navy-900 shadow">
+        <div data-place-menu className="shrink-0 rounded-lg bg-white text-navy-900 shadow max-lg:order-2">
           {menu}
         </div>
       ) : null}
@@ -169,6 +175,7 @@ export function PlacePage() {
           facts={[patientsLabel(d.activePatients), chairsLabel(d.chairs)]}
           action={canAddPatient && d.active ? { label: 'הוספת מטופל/ת', icon: UserPlus, onClick: () => setAdding(true) } : null}
           menu={placeMenu('departments', d)}
+          star={<MyDepartmentStarButton departmentId={d.id} name={d.name} />}
         />
         <DepartmentBoard departmentId={d.id} />
         {adding ? <PatientDialog patient={null} fixedDepartmentId={d.id} onClose={() => setAdding(false)} /> : null}

@@ -38,11 +38,10 @@ import { useIsPhone } from '../../lib/device.ts';
 import { PatientSortSelect } from '../../components/PatientFacts.tsx';
 import { SWIPE_DISTANCE, SWIPE_MAX, useSwipe } from '../../lib/useSwipe.ts';
 import { AssignDialog, ReturnDialog } from './AssignmentDialogs.tsx';
-import { TemporaryTag } from './TemporaryTag.tsx';
 import { WaitingTag } from './WaitingTag.tsx';
 import { PresenceTag } from '../patients/PresenceTag.tsx';
 import type { PickedPatient } from './Pickers.tsx';
-import { ChairBand, MainActionButton, PatientWindow, useMainAction } from '../patients/PatientActions.tsx';
+import { ChairBand, isGiveChairAction, MainActionButton, PatientWindow, TemporaryLine, useMainAction } from '../patients/PatientActions.tsx';
 import { AppSelect } from '../../components/AppSelect.tsx';
 
 /** A chair on the board: free (in a storage room) or with a patient (`from`). */
@@ -240,7 +239,7 @@ function PatientCard({
         {...swipe.handlers}
         data-swipe-row={swipeable ? patient.displayName : undefined}
         style={swipe.style}
-        className={`relative flex flex-col gap-3 rounded-2xl bg-inherit p-3 ${swipeable ? 'touch-pan-y select-none' : ''} ${swipe.settling ? 'transition-transform duration-200 ease-out' : ''}`}
+        className={`relative flex flex-col gap-2 rounded-2xl bg-inherit p-3 ${swipeable ? 'touch-pan-y select-none' : ''} ${swipe.settling ? 'transition-transform duration-200 ease-out' : ''}`}
       >
         <div className="flex items-start gap-2">
           {selecting ? (
@@ -283,20 +282,11 @@ function PatientCard({
           )
         ) : target ? (
           <p className="rounded-xl border-2 border-dashed border-teal-400 px-3 py-3 text-center font-medium text-teal-800">שחררו כאן כדי לשייך</p>
-        ) : (
-          <ChairBand p={patient} />
-        )}
-        {/* A temporary chair while the private one is in repair (never dragged). */}
-        {patient.temporaryChair ? (
-          <div className="space-y-1">
-            <TemporaryTag />
-            <p className="text-navy-900">
-              <span className="ltr-nums">{patient.temporaryChair.assetCode}</span> · {patient.temporaryChair.modelName}{' '}
-              <span className="ltr-nums">{patient.temporaryChair.seatSizeLabel}</span>
-            </p>
-          </div>
         ) : null}
-        {main && !selecting ? <MainActionButton action={main} size="md" /> : null}
+        {/* A temporary chair while the private one is in repair (never dragged); returning it is in the window. */}
+        <TemporaryLine p={patient} />
+        {/* 2026-12-22: a card shows only the dark "שיוך כיסא" / "שיוך כיסא זמני"; replacing, returning and repairs are in the window. */}
+        {isGiveChairAction(main) && !selecting && !target ? <MainActionButton action={main} size="md" /> : null}
       </div>
     </li>
   );
@@ -433,21 +423,37 @@ export function DepartmentBoard({ departmentId }: { departmentId: string }) {
   );
   const patientsSection = (
     <section aria-labelledby="board-patients" className="space-y-3">
-      <h2 id="board-patients" className="text-xl font-bold text-navy-950">
+      {/* No visible title (2026-12-22) – the banner names the department; the section keeps its name for screen readers. */}
+      <h2 id="board-patients" className="sr-only">
         מטופלי המחלקה
       </h2>
-      <div className="flex flex-wrap items-end gap-3">
-        <SearchField label="חיפוש מטופל/ת" placeholder="חיפוש לפי שם" value={patientQ} onChange={setPatientQ} className="flex min-w-60 flex-1 flex-col gap-1.5 sm:max-w-sm" />
-        <PatientSortSelect value={sort} onChange={setSort} />
-        {canPick ? <SelectionModeButton on={selecting} onChange={(on) => (on ? setSelecting(true) : stopSelecting())} purpose="labels" /> : null}
+      {/* One toolbar: computer – the search and the tools in one row; phone – the search, then one row of three small buttons. */}
+      <div data-board-tools className="flex flex-wrap items-center gap-2">
+        <SearchField
+          label="חיפוש מטופל/ת לפי שם"
+          hideLabel
+          placeholder="חיפוש מטופל/ת לפי שם"
+          value={patientQ}
+          onChange={setPatientQ}
+          className="flex basis-full flex-col lg:max-w-sm lg:min-w-0 lg:flex-1 lg:basis-48"
+        />
+        <PatientSortSelect value={sort} onChange={setSort} compact className="max-lg:min-w-0 max-lg:flex-1" />
+        {canPick ? (
+          <SelectionModeButton on={selecting} onChange={(on) => (on ? setSelecting(true) : stopSelecting())} purpose="labels" className="min-h-10! px-3! text-sm! max-lg:min-w-0 max-lg:flex-1" />
+        ) : null}
         {phone && canManage ? (
-          <button type="button" className={`${buttonClass('secondary')} min-h-12`} data-board-scan onClick={() => setOpen(<ScanChairDialog onFound={onScanned} onClose={close} />)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'min-h-10! px-3! text-sm! max-lg:min-w-0 max-lg:flex-1')}
+            data-board-scan
+            onClick={() => setOpen(<ScanChairDialog onFound={onScanned} onClose={close} />)}
+          >
             <ScanLine aria-hidden="true" className="size-5" />
             סריקה
           </button>
         ) : null}
         {!phone ? (
-          <button type="button" className={`${buttonClass('secondary')} min-h-12`} aria-expanded={drawer} data-free-chairs-toggle onClick={() => setDrawer(!drawer)}>
+          <button type="button" className={buttonClass('secondary', 'min-h-10! px-3! text-sm!')} aria-expanded={drawer} data-free-chairs-toggle onClick={() => setDrawer(!drawer)}>
             {drawer ? <PanelLeftClose aria-hidden="true" className="size-5" /> : <PanelLeftOpen aria-hidden="true" className="size-5" />}
             {drawer ? 'הסתרת הכיסאות הפנויים' : dragEnabled ? 'כיסאות פנויים (לגרירה)' : 'כיסאות פנויים'}
           </button>

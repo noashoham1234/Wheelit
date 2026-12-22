@@ -38,7 +38,10 @@ describe('"המחלקות שלי" (a display preference)', () => {
     const { unmount } = render(<Screen screen="locations" />);
     expect(screen.getByTestId('filter')).toHaveTextContent('d-sapir,d-odem');
     expect(screen.getByRole('button', { name: 'המחלקות שלי' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: 'כל המחלקות' }));
+    // ONE button (2026-12-22): pressing it again shows every department.
+    await userEvent.click(screen.getByRole('button', { name: 'המחלקות שלי' }));
+    expect(screen.getByRole('button', { name: 'המחלקות שלי' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'כל המחלקות' })).toBeNull();
     expect(screen.getByTestId('filter')).toHaveTextContent('הכול');
     unmount();
     // Remembered.

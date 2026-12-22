@@ -22,7 +22,7 @@ test('A: "מתאים ל…" is set when adding a patient, shown on the patient p
   // The card opens the patient window ("מתאים ל…" there too), which links to the patient page.
   await page.locator('[data-patient-open]', { hasText: `בדיקה ${name}` }).click();
   await expect(page.locator('[data-window-fit]')).toContainText('ריקליינר 45X40');
-  await page.locator('[data-patient-window]').getByRole('link', { name: /לדף המטופל/ }).click();
+  await page.locator('[data-patient-window]').getByRole('link', { name: 'היסטוריה ופרטים מלאים' }).click();
   await expect(page.locator('[data-patient-fit-line]')).toHaveText('ריקליינר 45X40');
 
   await patientMenu(page, 'עריכה');
@@ -91,7 +91,7 @@ test('B: a replacement – the best match first, the old chair to a patient who 
   const x = await api.patient(word(testInfo, 'מקבל'), api.fitOfChair);
   await loginViaApi(page, PHYSIO);
   await page.goto(`/patients/${p0.id}`);
-  await page.getByRole('button', { name: 'החלפת כיסא' }).click();
+  await page.locator('[data-chair-area]').getByRole('button', { name: 'החלפה', exact: true }).click();
   const flow = flowDialog(page);
   await expect(flow.locator('[data-flow-progress]')).toContainText('שלב 1 מתוך 2');
   // P0's "מתאים ל…" came from the old chair: a TIS of that size is the best match.
@@ -130,7 +130,7 @@ test("B: someone else's chair → \"החלפה ביניהם\" in one choice", as
   await api.assign(theirs.id, h.id);
   await loginViaApi(page, PHYSIO);
   await page.goto(`/patients/${p0.id}`);
-  await page.getByRole('button', { name: 'החלפת כיסא' }).click();
+  await page.locator('[data-chair-area]').getByRole('button', { name: 'החלפה', exact: true }).click();
   const flow = flowDialog(page);
   await flow.getByLabel('חיפוש כיסא').fill(theirs.assetCode);
   await flow.locator(`[data-flow-chair="${theirs.assetCode}"]`).click();

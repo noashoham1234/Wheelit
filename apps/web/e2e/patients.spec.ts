@@ -26,7 +26,8 @@ test('a patient is added on the department page (department fixed, may be expect
   await add('ספיר');
   await expect(page.getByText(`כהן ${firstName} נוסף/ה.`)).toBeVisible();
   const card = page.locator(`[data-patient-card="כהן ${firstName}"]`);
-  await expect(card).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card.locator('[data-chair-band="chair"]')).toHaveCount(0);
   // "פעיל/ה" is never shown; a patient in the institution has no state tag.
   await expect(card).not.toContainText('פעיל');
   await expect(card.locator('[data-presence]')).toHaveCount(0);
@@ -115,6 +116,31 @@ test('"מחלקות" (2026-12-22): compact rows – color stripe, counts, "X ב�
   await expect(page.getByRole('region', { name: 'מחסנים' }).getByRole('heading', { name: 'מחסנים' })).not.toHaveClass(/sr-only/);
   // No ⋮ on the rows.
   await expect(page.getByRole('button', { name: /^פעולות עבור/ })).toHaveCount(0);
+  // One toolbar (2026-12-22): the search and "הוספת מחלקה" (small, dark, at the end); computer – one row, centered on
+  // the search; phone – the search on its own line, the button under it ("+ מחלקה"). The departments start right below.
+  const tools = await page.locator('[data-locations-tools]').evaluate((el) => {
+    const r = (q: string) => el.querySelector(q)!.getBoundingClientRect();
+    const search = el.querySelector('input[type="search"]')!.getBoundingClientRect();
+    const add = r('[data-add-place="departments"]');
+    const storageAdd = document.querySelector('[data-add-place="storage"]')!.getBoundingClientRect();
+    const firstRow = document.querySelector('[data-place-row]')!.getBoundingClientRect();
+    return {
+      sameHeight: Math.abs(add.height - storageAdd.height) <= 1,
+      centered: Math.abs(add.top + add.height / 2 - (search.top + search.height / 2)) <= 2,
+      below: add.top >= search.bottom - 1,
+      gap: firstRow.top - el.getBoundingClientRect().bottom,
+      visibleText: ((b: Element) => { const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let t = ""; while (w.nextNode()) if (w.currentNode.parentElement!.getBoundingClientRect().width > 1) t += w.currentNode.textContent; return t.trim(); })(el.querySelector('[data-add-place="departments"]')!),
+    };
+  });
+  expect(tools.sameHeight).toBe(true);
+  if (testInfo.project.name === 'phone') {
+    expect(tools.below).toBe(true);
+    expect(tools.visibleText).toBe('מחלקה');
+  } else {
+    expect(tools.centered).toBe(true);
+    expect(tools.visibleText).toBe('הוספת מחלקה');
+  }
+  expect(tools.gap).toBeLessThanOrEqual(16);
 
   const odem = page.locator('[data-place-row="אודם"]');
   // A thin stripe in the gemstone color on the right (RTL start); no floor entered → nothing about the floor.
@@ -283,51 +309,71 @@ test('dashboard (computer): per-model chart with legend and table view; 7 cards 
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test('stars: a physiotherapist marks own departments; they come first and "המחלקות שלי" shows only them and the storage rooms', async ({ page, browser }, testInfo) => {
-  // Its own physiotherapist per project (stars are per user; projects run in parallel).
-  await loginViaApi(page, starUser(testInfo));
+test('stars (2026-12-22): marked on the department page; "מחלקות" shows a small star by the name and ONE "המחלקות שלי" button', async ({ page, browser }, testInfo) => {
+  // Its own physiotherapist per project (stars are per user; projects run in parallel). Start from no stars.
+  const user = starUser(testInfo);
+  const login = await page.request.post('/api/v1/auth/login', { headers: { 'x-galgalook-client': 'web' }, data: user });
+  const headers = { 'x-galgalook-client': 'web', Authorization: `Bearer ${(await login.json()).accessToken}` };
+  expect((await page.request.put('/api/v1/auth/me/departments', { headers, data: { departmentIds: [] } })).status()).toBeLessThan(400);
+  await loginViaApi(page, user);
   await page.goto('/locations');
-  const cards = page.getByRole('region', { name: 'מחלקות' }).locator('[data-place-row]');
-  const star = (name: string) => page.locator(`[data-place-row="${name}"] [data-star]`);
-  // Start from no stars.
-  for (const s of await page.locator('[data-star="on"]').all()) {
-    await s.click();
-  }
-  await expect(page.locator('[data-star="on"]')).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'אילו מחלקות להציג' })).toHaveCount(0);
+  const rows = page.getByRole('region', { name: 'מחלקות' }).locator('[data-place-row]');
+  await expect(rows).toHaveCount(10);
+  // Nothing starred: no "המחלקות שלי" button, no star on the rows, and never a star button on a row.
+  await expect(page.locator('[data-my-departments]')).toHaveCount(0);
+  await expect(page.locator('[data-mine-star]')).toHaveCount(0);
+  await expect(page.locator('[data-place-row] [data-star]')).toHaveCount(0);
 
-  await star('שוהם').click();
+  // Marking happens on the department page, in the colored title.
+  await openDepartment(page, 'שוהם');
+  const star = page.locator('[data-star]');
+  await expect(star).toHaveText('סימון כמחלקה שלי');
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await star.click();
   await expect(page.getByText('שוהם נוספה למחלקות שלך.')).toBeVisible();
-  // "המחלקות שלי" is on by default: only the starred department, and the storage rooms.
-  await expect(page.getByRole('button', { name: 'המחלקות שלי', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards).toHaveCount(1);
-  await expect(cards.first()).toHaveAttribute('data-place-row', 'שוהם');
+  await expect(star).toHaveText('המחלקה שלי');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+
+  // "המחלקות שלי" is on by default: only the starred department (with its small star), and the storage rooms.
+  await page.goto('/locations');
+  const mine = page.getByRole('button', { name: 'המחלקות שלי', exact: true });
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'כל המחלקות' })).toHaveCount(0);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-place-row', 'שוהם');
+  await expect(rows.first().locator('[data-mine-star]')).toBeVisible();
+  await expect(rows.first().getByRole('link', { name: 'שוהם', exact: true })).toHaveAccessibleDescription(/^המחלקה שלי\./);
   // Storage rooms always (other tests may add more than the 3 real ones).
   await expect(page.getByRole('region', { name: 'מחסנים' }).locator('[data-place-row="מחסן מבואה"]')).toBeVisible();
-  // All departments: the starred one first.
-  await page.getByRole('button', { name: 'כל המחלקות', exact: true }).click();
-  await expect(cards.first()).toHaveAttribute('data-place-row', 'שוהם');
-  await expect(cards).toHaveCount(10);
-  // Remembered after a reload; kept on the server (another device sees the star).
+  // The same button again = every department, the starred first; remembered after a reload.
+  await mine.click();
+  await expect(mine).toHaveAttribute('aria-pressed', 'false');
+  await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toHaveAttribute('data-place-row', 'שוהם');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'כל המחלקות', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'המחלקות שלי', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  // Kept on the server: another device sees the star.
   const other = await browser.newContext(testInfo.project.use);
   const otherPage = await other.newPage();
-  await loginViaApi(otherPage, starUser(testInfo));
+  await loginViaApi(otherPage, user);
   await otherPage.goto('/locations');
   // A fresh device loads the whole app first (slow on a busy test machine).
-  await expect(otherPage.locator('[data-star="on"]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(otherPage.locator('[data-mine-star]')).toHaveCount(1, { timeout: 20_000 });
   await other.close();
-  // Unstar: back to all departments, no switch.
-  await star('שוהם').click();
-  await expect(page.locator('[data-star="on"]')).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'אילו מחלקות להציג' })).toHaveCount(0);
+  // Unmark on the department page: back to all departments, no button.
+  await openDepartment(page, 'שוהם');
+  await page.locator('[data-star]').click();
+  await expect(page.locator('[data-star]')).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/locations');
+  await expect(rows).toHaveCount(10);
+  await expect(page.locator('[data-my-departments]')).toHaveCount(0);
 });
 
 test('department page: swipe left = the name label, no swipe right (2026-12-22); the card button = assign; a chair = the chair page', async ({ page }) => {
   await loginViaApi(page, PHYSIO);
   await openDepartment(page, 'לשם');
-  const row = page.locator('[data-swipe-row]').filter({ has: page.locator('[data-chair-band="none"]') }).first();
+  const row = page.locator('[data-swipe-row]').filter({ has: page.locator('[data-main-action="assign"]') }).first();
+  await expect(row.locator('[data-chair-band]')).toHaveCount(0);
   const name = (await row.getAttribute('data-swipe-row'))!;
   // The middle of the screen: never under the phone's bottom bar.
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));

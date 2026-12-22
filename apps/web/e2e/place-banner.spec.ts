@@ -16,8 +16,7 @@ const contrast = (a: string, b: string) => {
 
 /**
  * After the 4R review (2026-12-03): the department banner holds the name, "קומה · מטופלים · כיסאות"
- * and the white "הוספת מטופל/ת" button (full text on a computer, an icon on a phone) at the same
- * height; every text reads on its background – a dark department (אודם) and a light one (תרשיש).
+ * and the white "הוספת מטופל/ת" button (since 2026-12-22 small, "מטופל/ת" on every device); every text reads on its background – a dark department (אודם) and a light one (תרשיש).
  */
 for (const name of ['אודם', 'תרשיש']) {
   test(`the department banner of ${name}: counts and the add button inside, readable colors`, async ({ page }, testInfo) => {
@@ -28,8 +27,9 @@ for (const name of ['אודם', 'תרשיש']) {
     await expect(banner.locator('[data-place-facts]')).toContainText(/כיס/);
     const button = banner.locator('[data-banner-action]');
     await expect(button).toHaveAccessibleName('הוספת מטופל/ת');
-    if (testInfo.project.name === 'desktop') await expect(button).toHaveText('הוספת מטופל/ת');
-    else await expect(button).toHaveText('');
+    // A small white button with the person + icon and the word "מטופל/ת" on every device (2026-12-22).
+    // Only the visible words (the screen-reader part is 1 px wide).
+    expect(await button.evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t = ""; while (w.nextNode()) if (w.currentNode.parentElement!.getBoundingClientRect().width > 1) t += w.currentNode.textContent; return t.trim(); })).toBe('מטופל/ת');
 
     const colors = await banner.evaluate((el) => {
       const s = getComputedStyle(el);
@@ -40,10 +40,15 @@ for (const name of ['אודם', 'תרשיש']) {
     expect(colors.buttonBg).toBe('rgb(255, 255, 255)');
     expect(contrast(colors.buttonBg, colors.buttonText)).toBeGreaterThanOrEqual(4.5);
 
-    // Name and button at the same height (side by side).
+    // Computer: name and buttons side by side; phone: the buttons may go under the name – always inside the banner.
     const h = (await banner.getByRole('heading', { level: 1 }).boundingBox())!;
     const b = (await button.boundingBox())!;
-    expect(b.y).toBeLessThan(h.y + h.height + 30);
-    expect(b.x + b.width).toBeLessThan(h.x);
+    const box = (await banner.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(box.x);
+    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height);
+    if (testInfo.project.name === 'desktop') {
+      expect(b.y).toBeLessThan(h.y + h.height + 30);
+      expect(b.x + b.width).toBeLessThan(h.x);
+    }
   });
 }

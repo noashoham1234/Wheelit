@@ -70,7 +70,8 @@ test('department page: choose patients for name labels without checkboxes; the p
   await clear.click();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('[data-selected]')).toHaveCount(0);
-  await expect(page.locator('[data-main-action]').first()).toBeVisible();
+  // Back to normal: the dark buttons of patients without a chair come back (if the department has any).
+  await expect(page.locator('[data-selection-mode="off"]').first()).toBeVisible();
 
   // Choose again and print.
   await mode.click();

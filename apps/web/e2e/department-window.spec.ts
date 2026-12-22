@@ -1,0 +1,156 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { loginViaApi, PHYSIO } from './fixtures.ts';
+
+/**
+ * The department page and the patient window, simplified (2026-12-22, approved mockup): a card has one compact chair
+ * line and only the dark "שיוך כיסא" / "שיוך כיסא זמני"; the window has the chair with "החלפה · למחסן · לתיקון" under
+ * it and below only actions on the patient; a phone shows the usual window without scrolling. Computer, Android and
+ * iPhone (WebKit).
+ */
+
+const word = (project: string) => ({ desktop: 'מחשב', phone: 'טלפון', iphone: 'אייפון' })[project] ?? project;
+
+async function server(page: Page) {
+  const login = await page.request.post('/api/v1/auth/login', { headers: { 'x-galgalook-client': 'web' }, data: PHYSIO });
+  const headers = { 'x-galgalook-client': 'web', Authorization: `Bearer ${(await login.json()).accessToken}` };
+  const call = async <T,>(path: string, data?: object): Promise<T> => {
+    const res = data ? await page.request.post(`/api/v1${path}`, { headers, data }) : await page.request.get(`/api/v1${path}`, { headers });
+    expect(res.status(), await res.text()).toBeLessThan(400);
+    return (await res.json()) as T;
+  };
+  const catalogs = await call<{ models: Array<{ id: string }>; seatSizes: Array<{ id: string }>; departments: Array<{ id: string; name: string }>; locations: Array<{ id: string; type: string }> }>(
+    '/catalogs',
+  );
+  const department = catalogs.departments.find((d) => d.name === 'טופז')!;
+  const base = { modelId: catalogs.models[1]!.id, seatSizeId: catalogs.seatSizes[1]!.id, condition: 'ready', manufacturer: '', serialNumber: '', acquisitionDate: '', footrestType: '', armrestType: '', notes: '' };
+  return {
+    department,
+    patient: (name: string) =>
+      call<{ id: string; displayName: string }>('/patients', { firstName: name, lastName: 'חלון', departmentId: department.id, active: true, allowDuplicateName: true }),
+    chair: () => call<{ id: string; assetCode: string }>('/wheelchairs', { ...base, storageLocationId: catalogs.locations.find((l) => l.type === 'storage')!.id }),
+    privateChair: (ownerId: string) => call<{ id: string; assetCode: string }>('/wheelchairs', { ...base, storageLocationId: '', ownership: 'private', ownerPatientId: ownerId }),
+    assign: (wheelchairId: string, patientId: string) => call('/assignments', { wheelchairId, patientId }),
+    repair: (wheelchairId: string) => call(`/wheelchairs/${wheelchairId}/repairs`, { note: null }),
+  };
+}
+
+async function openDepartmentPage(page: Page, id: string, search: string) {
+  await page.goto(`/locations/department/${id}`);
+  await page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' }).fill(search);
+}
+
+test('department page: the toolbar, compact cards (a chair = one line, no button; no chair = only "שיוך כיסא"), the window with the chair actions', async ({ page }, testInfo) => {
+  const project = word(testInfo.project.name);
+  const tag = `${project}${Date.now() % 100000}`;
+  const api = await server(page);
+  const withChair = await api.patient(`עם ${tag}`);
+  const without = await api.patient(`בלי ${tag}`);
+  const chair = await api.chair();
+  await api.assign(chair.id, withChair.id);
+  await loginViaApi(page, PHYSIO);
+  await openDepartmentPage(page, api.department.id, tag);
+
+  // The toolbar: no "מטופלי המחלקה" title, one search field (its name for screen readers), the tools beside / under it.
+  await expect(page.getByRole('heading', { name: 'מטופלי המחלקה' })).toHaveClass(/sr-only/);
+  await expect(page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' })).toHaveAttribute('placeholder', 'חיפוש מטופל/ת לפי שם');
+  const tools = await page.locator('[data-board-tools]').evaluate((el) => {
+    const search = el.querySelector('input[type="search"]')!.getBoundingClientRect();
+    const others = [...el.querySelectorAll('select, button')].map((b) => b.getBoundingClientRect());
+    return { searchBottom: search.bottom, tops: others.map((r) => Math.round(r.top)), right: Math.max(...others.map((r) => r.right)), width: el.getBoundingClientRect().right };
+  });
+  if (testInfo.project.name === 'desktop') {
+    expect(tools.tops.every((t) => t < tools.searchBottom)).toBe(true);
+  } else {
+    // A phone: sort, selection and scan – one row under the search, inside the screen.
+    expect(tools.tops).toHaveLength(3);
+    expect(new Set(tools.tops).size).toBe(1);
+    expect(tools.tops[0]).toBeGreaterThanOrEqual(tools.searchBottom - 1);
+    expect(tools.right).toBeLessThanOrEqual(tools.width + 1);
+  }
+
+  // A card with a chair: ONE compact green line "WC-… · model · size", no button.
+  const cardWith = page.locator(`[data-patient-card="${withChair.displayName}"]`);
+  const band = cardWith.locator('[data-chair-band="chair"]');
+  await expect(band).toHaveAttribute('data-chair-state', 'ready');
+  await expect(band).toContainText(new RegExp(`${chair.assetCode} · .+ · \\d+X\\d+`));
+  expect((await band.boundingBox())!.height).toBeLessThan(60);
+  await expect(cardWith.getByRole('button', { name: /החלפת כיסא|החזרת/ })).toHaveCount(0);
+  await expect(cardWith.locator('[data-main-action]')).toHaveCount(0);
+  // A card without a chair: only the dark "שיוך כיסא" (no "אין כיסא" line).
+  const cardWithout = page.locator(`[data-patient-card="${without.displayName}"]`);
+  await expect(cardWithout.locator('[data-chair-band]')).toHaveCount(0);
+  await expect(cardWithout.locator('[data-main-action="assign"]')).toHaveText('שיוך כיסא');
+  await expect(cardWithout.locator('[data-main-action="assign"]')).toHaveClass(/bg-navy-900/);
+
+  // The window of the patient with a chair: the chair, under it "החלפה · למחסן · לתיקון", then only actions on the patient.
+  await cardWith.locator('[data-patient-open]').click();
+  const win = page.locator('[data-patient-window]');
+  await expect(win.locator('[data-chair-action]')).toHaveText(['החלפה', 'למחסן', 'לתיקון']);
+  await expect(win.getByRole('group', { name: `פעולות על הכיסא ${chair.assetCode}` })).toBeVisible();
+  await expect(win.locator('[data-patient-action]')).toHaveText(['עריכת פרטים', 'הדפסת מדבקת שם', 'בקשה לכיסא', 'היסטוריה ופרטים מלאים']);
+  // A phone shows the usual window without scrolling.
+  if (testInfo.project.name !== 'desktop') {
+    const fits = await page.getByRole('dialog').evaluate((dialog) => {
+      const scrollers = [...dialog.querySelectorAll<HTMLElement>('*')].filter((el) => el.scrollHeight > el.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(el).overflowY));
+      return scrollers.length === 0;
+    });
+    expect(fits, 'the window scrolls on a phone').toBe(true);
+  }
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).include('[role="dialog"]').analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  // "החלפה" is the full replacement (with "מה עם הכיסא הקודם?").
+  await win.locator('[data-chair-action="replace"]').click();
+  await expect(page.locator('[data-flow-question]')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The window of the patient without a chair: grey "אין כיסא" and the dark "שיוך כיסא".
+  await cardWithout.locator('[data-patient-open]').click();
+  const none = win.locator('[data-chair-band="none"]');
+  await expect(none).toHaveText('אין כיסא');
+  await expect(none).toHaveClass(/bg-slate-50/);
+  await expect(win.locator('[data-main-action="assign"]')).toHaveClass(/bg-navy-900/);
+  await expect(win.locator('[data-chair-action]')).toHaveCount(0);
+});
+
+test('a private chair in repair: without a temporary chair the dark "שיוך כיסא זמני"; with one its line, and "החזרה למחסן" next to it in the window', async ({ page }, testInfo) => {
+  const tag = `${word(testInfo.project.name)}${Date.now() % 100000}`;
+  const api = await server(page);
+  const owner = await api.patient(`פרטי ${tag}`);
+  const priv = await api.privateChair(owner.id);
+  await api.repair(priv.id);
+  await loginViaApi(page, PHYSIO);
+  await openDepartmentPage(page, api.department.id, tag);
+  const card = page.locator(`[data-patient-card="${owner.displayName}"]`);
+  // The private chair's line in orange: "פרטי" + "בתיקון"; no temporary chair yet → the dark button.
+  await expect(card.locator('[data-chair-band="chair"]')).toHaveAttribute('data-chair-state', 'repair');
+  await expect(card.locator('[data-band-tags]')).toContainText('פרטי');
+  await expect(card.locator('[data-band-tags]')).toContainText('בתיקון');
+  await expect(card.locator('[data-temporary-chair]')).toHaveCount(0);
+  await expect(card.locator('[data-main-action="temporary"]')).toHaveText('שיוך כיסא זמני');
+  await expect(card.locator('[data-main-action="temporary"]')).toHaveClass(/bg-navy-900/);
+  // The window: only "חזר מתיקון" for the private chair (no "החלפה", no "למחסן"), and the dark "שיוך כיסא זמני".
+  await card.locator('[data-patient-open]').click();
+  const win = page.locator('[data-patient-window]');
+  await expect(win.locator('[data-chair-action]')).toHaveText(['חזר מתיקון']);
+  await expect(win.locator('[data-main-action="temporary"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // With a temporary chair (the server gives one while the private chair is in repair).
+  const spare = await api.chair();
+  await api.assign(spare.id, owner.id);
+  await page.reload();
+  await page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' }).fill(tag);
+  const line = card.locator('[data-temporary-chair]');
+  await expect(line.locator('[data-temporary]')).toHaveText('זמני');
+  await expect(line).toContainText(new RegExp(`${spare.assetCode} · .+ · \\d+X\\d+`));
+  // The card: no button at all (returning the temporary chair is in the window).
+  await expect(card.locator('[data-main-action]')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /החזר/ })).toHaveCount(0);
+  await card.locator('[data-patient-open]').click();
+  await expect(win.locator('[data-chair-action]')).toHaveText(['חזר מתיקון', 'החזרה למחסן']);
+  await expect(win.locator('[data-temporary-chair] [data-chair-action="return-temporary"]')).toBeVisible();
+  await expect(win.locator('[data-main-action]')).toHaveCount(0);
+  await win.locator('[data-chair-action="return-temporary"]').click();
+  await expect(page.getByRole('dialog', { name: `החזרת ${spare.assetCode} למחסן` })).toBeVisible();
+});

@@ -123,7 +123,8 @@ test('drag a free chair onto a patient: a confirmation first, nothing saved befo
   const patient = await server.patient(last, 'חדש');
   await loginViaApi(page, PHYSIO);
   await openBoard(page, server.departmentId, last, chair.assetCode);
-  await expect(card(page, patient.displayName)).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card(page, patient.displayName).locator('[data-chair-band="chair"]')).toHaveCount(0);
 
   await drag(page, chip(page, chair.assetCode), card(page, patient.displayName));
   // "One door": a drop opens the flow with that chair chosen – straight at "לבדוק לפני ששומרים".
@@ -131,7 +132,8 @@ test('drag a free chair onto a patient: a confirmation first, nothing saved befo
   await expect(confirm.locator(`[data-flow-review-row="${patient.displayName}"]`)).toContainText(chair.assetCode);
   await confirm.getByRole('button', { name: 'חזרה' }).click();
   // Cancelled: nothing changed.
-  await expect(card(page, patient.displayName)).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card(page, patient.displayName).locator('[data-chair-band="chair"]')).toHaveCount(0);
 
   await drag(page, chip(page, chair.assetCode), card(page, patient.displayName));
   await saveFlow(flowDialog(page));
@@ -166,7 +168,8 @@ test('drag a chair from one patient to another: the first is left without a chai
   await saveFlow(move);
   await expect(toasts(page)).toContainText(`${chairA.assetCode} עבר מ${a.displayName} ל`, { timeout: 20_000 });
   await expect(toasts(page)).toContainText('להחליף את מדבקות השם.', { timeout: 20_000 });
-  await expect(card(page, a.displayName)).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card(page, a.displayName).locator('[data-chair-band="chair"]')).toHaveCount(0);
   await expect(card(page, a.displayName).locator('[data-waiting]')).toHaveText('מחכה לכיסא');
   await expect(card(page, b.displayName)).toContainText(chairA.assetCode);
 
@@ -192,7 +195,8 @@ test('drag a chair from one patient to another: the first is left without a chai
   await back.getByRole('radio', { name: 'מחסן קומת כניסה' }).check();
   await back.getByRole('radio', { name: 'הכיסא תקין' }).check();
   await back.getByRole('button', { name: 'החזרה', exact: true }).click();
-  await expect(card(page, c.displayName)).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card(page, c.displayName).locator('[data-chair-band="chair"]')).toHaveCount(0);
 });
 
 test('a transfer chain from the ⋮ menu: B takes A\'s chair, A gets a free one – saved together at the end', async ({ page }, testInfo) => {
@@ -223,7 +227,8 @@ test('a transfer chain from the ⋮ menu: B takes A\'s chair, A gets a free one 
   await expect(dialog.locator(`[data-flow-review-row="${b.displayName}"] [data-flow-after]`)).toContainText(chair.assetCode);
   await expect(dialog.locator(`[data-flow-review-row="${a.displayName}"] [data-flow-before]`)).toContainText(chair.assetCode);
   await expect(dialog.locator(`[data-flow-review-row="${a.displayName}"] [data-flow-after]`)).toContainText(free.assetCode);
-  await expect(card(page, b.displayName)).toContainText('אין כיסא');
+  // No chair (2026-12-22): no chair line on the card.
+  await expect(card(page, b.displayName).locator('[data-chair-band="chair"]')).toHaveCount(0);
   await saveFlow(dialog);
   await expect(toasts(page)).toContainText('בוצעו 2 העברות', { timeout: 20_000 });
   await expect(card(page, b.displayName)).toContainText(chair.assetCode);

@@ -31,7 +31,7 @@ test('the patient dialog chooses the patient\'s accessories; the patient page sh
   // The card opens the patient window (accessories shown there too), which links to the patient page.
   await page.locator(`[data-patient-card="ציודי ${firstName}"] [data-patient-open]`).click();
   await expect(page.locator('[data-patient-window]')).toContainText('כרית ויסקואלסטית');
-  await page.locator('[data-patient-window]').getByRole('link', { name: /לדף המטופל/ }).click();
+  await page.locator('[data-patient-window]').getByRole('link', { name: 'היסטוריה ופרטים מלאים' }).click();
   await expect(page.locator('[data-patient-accessories]')).toContainText('כרית ויסקואלסטית');
 
   await page.goto('/wheelchairs/new');
@@ -81,11 +81,28 @@ test('a private chair in repair: a temporary chair with its tag; "חזר מתי�
   await dialog.getByRole('button', { name: 'שיוך כיסא זמני' }).click();
   await expect(dialog).toHaveCount(0);
   const temp = page.locator('[data-temporary-chair]');
-  await expect(temp.locator('[data-temporary]')).toHaveText('זמני – הכיסא הפרטי בתיקון');
+  await expect(temp.locator('[data-temporary]')).toHaveText('זמני');
   await expect(temp).toContainText(spare.assetCode);
-  // The department page shows the tag too.
+  // Returning the temporary chair is next to its line (2026-12-22: no longer a main button).
+  await expect(temp.getByRole('button', { name: 'החזרה למחסן' })).toBeVisible();
+  await expect(page.locator('[data-chair-area]').getByRole('button', { name: 'שיוך כיסא זמני' })).toHaveCount(0);
+  // The department card: the private chair's line ("פרטי" + "בתיקון") and the temporary chair's line – no button.
   await openDepartment(page, 'שוהם');
-  await expect(page.locator(`[data-patient-card="${owner.displayName}"] [data-temporary]`)).toBeVisible();
+  const card = page.locator(`[data-patient-card="${owner.displayName}"]`);
+  await expect(card.locator('[data-chair-band="chair"]')).toHaveAttribute('data-chair-state', 'repair');
+  await expect(card.locator('[data-band-tags]')).toContainText('פרטי');
+  await expect(card.locator('[data-band-tags]')).toContainText('בתיקון');
+  await expect(card.locator('[data-temporary-chair] [data-temporary]')).toHaveText('זמני');
+  await expect(card.locator('[data-temporary-chair]')).toContainText(spare.assetCode);
+  await expect(card.locator('[data-main-action]')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /החזר/ })).toHaveCount(0);
+  // The window: the private chair has only the repair button (no "החלפה", no "למחסן").
+  await card.locator('[data-patient-open]').click();
+  const win = page.locator('[data-patient-window]');
+  await expect(win.locator('[data-chair-action]')).toHaveCount(2);
+  await expect(win.locator('[data-chair-action="back-from-repair"]')).toBeVisible();
+  await expect(win.locator('[data-chair-action="return-temporary"]')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // The private chair is back: a dialog offers to return the temporary one.
   await page.goto(`/wheelchairs/${priv.id}`);

@@ -52,35 +52,33 @@ async function setUp(page: Page, project: string) {
   return { chair, patient, department };
 }
 
-/** No text element of the band is cut (scrolls inside) and no two of its lines overlap. */
-async function expectBandReadable(band: Locator, code: string) {
+/**
+ * The band is ONE compact line (2026-12-22): "WC-5 · <model> · <size>" (wraps between words when needed), then
+ * "בתיקון" – a plain word, once. Nothing is cut, nothing sticks out, and the word never sits on the text.
+ */
+async function expectBandReadable(band: Locator, code: string, compact = true) {
   await expect(band).toBeVisible();
   await expect(band).toHaveAttribute('data-chair-state', 'repair');
   await expect(band.locator('[data-band-code]')).toHaveText(code);
   await expect(band.locator('[data-band-model]')).toContainText(LONGEST_MODEL);
-  await expect(band.locator('[data-band-tags]')).toContainText('בתיקון');
-  const parts = await band.evaluate((el) =>
-    ['[data-band-code]', '[data-band-model]', '[data-band-tags]'].map((sel) => {
-      const node = el.querySelector(sel) as HTMLElement;
-      const r = node.getBoundingClientRect();
-      const box = el.getBoundingClientRect();
-      return {
-        sel,
-        top: r.top,
-        bottom: r.bottom,
-        left: r.left,
-        right: r.right,
-        cut: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1,
-        inside: r.left >= box.left - 1 && r.right <= box.right + 1 && r.bottom <= box.bottom + 1,
-      };
-    }),
-  );
-  for (const p of parts) {
-    expect(p.cut, `${p.sel} is cut`).toBe(false);
-    expect(p.inside, `${p.sel} sticks out of the band`).toBe(true);
-  }
-  // Each line below the one before (never on top of it).
-  for (let i = 1; i < parts.length; i++) expect(parts[i]!.top, `${parts[i]!.sel} overlaps ${parts[i - 1]!.sel}`).toBeGreaterThanOrEqual(parts[i - 1]!.bottom - 1);
+  await expect(band.locator('[data-band-tags]')).toHaveText('בתיקון');
+  expect((await band.innerText()).split('בתיקון').length - 1).toBe(1);
+  const r = await band.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const text = (el.querySelector('[data-band-code]') as HTMLElement).parentElement!.getBoundingClientRect();
+    const tags = (el.querySelector('[data-band-tags]') as HTMLElement).getBoundingClientRect();
+    const inside = (x: DOMRect) => x.left >= box.left - 1 && x.right <= box.right + 1 && x.top >= box.top - 1 && x.bottom <= box.bottom + 1;
+    return {
+      inside: inside(text) && inside(tags),
+      // RTL: the word "בתיקון" is at the end (left), never over the text.
+      apart: tags.right <= text.left + 1 || tags.top >= text.bottom - 1,
+      height: box.height,
+    };
+  });
+  expect(r.inside, 'a part sticks out of the band').toBe(true);
+  expect(r.apart, '"בתיקון" sits on the text').toBe(true);
+  // Compact on the card and in the window: at most two lines of text (the patient page column is narrower).
+  if (compact) expect(r.height).toBeLessThan(80);
 }
 
 test('the chair band: the longest model and "בתיקון" are never cut or on top of each other (card, window, patient page)', async ({ page }, testInfo) => {
@@ -90,29 +88,36 @@ test('the chair band: the longest model and "בתיקון" are never cut or on t
   await page.getByLabel('חיפוש מטופל/ת').fill('ארוכשם');
   const card = page.locator(`[data-patient-card="${patient.displayName}"]`);
   await expectBandReadable(card.locator('[data-chair-band]'), chair.assetCode);
-  // The patient's name is a plain title (no link look) and the replacement button is the light one.
+  // The patient's name is a plain title (no link look); a card with a chair has no button (2026-12-22).
   await expect(card.locator('[data-patient-open]')).toHaveCSS('text-decoration-line', 'none');
-  await expect(card.locator('[data-main-action="replace"]')).not.toHaveClass(/bg-navy-900/);
+  await expect(card.locator('[data-main-action]')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /החלפת כיסא/ })).toHaveCount(0);
   // No drag handle while "כיסאות פנויים" is closed.
   await expect(card.locator('[aria-roledescription="כיסא לגרירה"]')).toHaveCount(0);
 
   await card.locator('[data-patient-open]').click();
   const windowBand = page.locator('[data-patient-window] [data-chair-band]');
   await expectBandReadable(windowBand, chair.assetCode);
-  await page.locator('[data-patient-window]').getByRole('link', { name: /לדף המטופל/ }).click();
+  // The window: under the chair "החלפה · למחסן · חזר מתיקון".
+  await expect(page.locator('[data-patient-window] [data-chair-action]')).toHaveText(['החלפה', 'למחסן', 'חזר מתיקון']);
+  await page.locator('[data-patient-window]').getByRole('link', { name: 'היסטוריה ופרטים מלאים' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(patient.displayName);
-  await expectBandReadable(page.locator('main [data-chair-band]').first(), chair.assetCode);
+  await expectBandReadable(page.locator('main [data-chair-band]').first(), chair.assetCode, false);
 });
 
-test('the board: "שיוך כיסא" is the only dark main button; drag handles only with "כיסאות פנויים" open', async ({ page, isMobile }) => {
+test('the board: a card shows only the dark "שיוך כיסא" / "שיוך כיסא זמני"; drag handles only with "כיסאות פנויים" open', async ({ page, isMobile }) => {
   await loginViaApi(page, PHYSIO);
   await page.goto('/locations');
   await page.getByRole('link', { name: 'אודם', exact: true }).click();
   await expect(page.locator('[data-patient-card]').first()).toBeVisible();
-  for (const b of await page.locator('[data-main-action]').all()) {
-    const kind = await b.getAttribute('data-main-action');
-    if (kind === 'assign') await expect(b).toHaveClass(/bg-navy-900/);
-    else await expect(b).not.toHaveClass(/bg-navy-900/);
+  for (const b of await page.locator('[data-patient-card] [data-main-action]').all()) {
+    expect(['assign', 'temporary']).toContain(await b.getAttribute('data-main-action'));
+    await expect(b).toHaveClass(/bg-navy-900/);
+  }
+  // A card with a chair: no button at all; a card without one: no "אין כיסא" line.
+  for (const card of await page.locator('[data-patient-card]').all()) {
+    if (await card.locator('[data-chair-band="chair"]').count()) await expect(card.locator('[data-main-action="assign"]')).toHaveCount(0);
+    await expect(card.locator('[data-chair-band="none"]')).toHaveCount(0);
   }
   const grips = page.locator('[data-patient-card] [aria-roledescription="כיסא לגרירה"]');
   await expect(grips).toHaveCount(0);

@@ -15,13 +15,12 @@ import { PlaceDot } from '../../components/PlaceColor.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { cardClass } from '../../components/ui.ts';
 import { formatDate } from '../../lib/format.ts';
-import { TemporaryTag } from '../assignments/TemporaryTag.tsx';
 import { AssignmentNotes } from '../assignments/history.tsx';
 import { PresenceTag } from './PresenceTag.tsx';
 import { WaitingTag } from '../assignments/WaitingTag.tsx';
 import { NewLabelOffer } from './PatientDialog.tsx';
 import { useCanOfferNameLabel } from '../assignments/useCanOfferNameLabel.ts';
-import { ChairBand, PatientActions } from './PatientActions.tsx';
+import { ChairArea, PatientActions } from './PatientActions.tsx';
 
 function Section({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
@@ -68,7 +67,6 @@ export function PatientDetailPage() {
   }
 
   const p = patient.data;
-  const chair = p.currentChair;
   const color = catalogs.data?.locations.find((l) => l.departmentId === p.departmentId)?.color;
 
   return (
@@ -110,29 +108,10 @@ export function PatientDetailPage() {
               {fitLabel(p.fit) ?? 'לא נקבע'}
             </p>
           </Section>
+          {/* 2026-12-22: the same chair area and list as the patient window. */}
           <Section title="הכיסא הנוכחי">
-            <div className="space-y-3">
-              {chair ? (
-                <Link to={`/wheelchairs/${chair.id}`} className="block rounded-xl hover:opacity-90" aria-label={`כיסא ${chair.modelName} · ${chair.seatSizeLabel} (${chair.assetCode})`}>
-                  <ChairBand p={p} />
-                </Link>
-              ) : (
-                <ChairBand p={p} />
-              )}
-              {p.temporaryChair ? (
-                <div className="space-y-2" data-temporary-chair>
-                  <TemporaryTag />
-                  <Link to={`/wheelchairs/${p.temporaryChair.id}`} className="block rounded-lg bg-violet-50/60 p-3 hover:bg-violet-100/60">
-                    <span className="block font-bold text-navy-950">
-                      {p.temporaryChair.modelName} · <span className="ltr-nums">{p.temporaryChair.seatSizeLabel}</span>
-                    </span>
-                    <span className="ltr-nums text-navy-700">{p.temporaryChair.assetCode}</span>
-                  </Link>
-                </div>
-              ) : null}
-            </div>
+            <ChairArea p={p} open={setOpen} close={close} />
           </Section>
-          {/* "One door" (2026-12-09): one main button and the list – the same as in the patient window. */}
           <Section title="פעולות">
             <PatientActions p={p} open={setOpen} close={close} onMovedWithChair={setMoved} />
           </Section>

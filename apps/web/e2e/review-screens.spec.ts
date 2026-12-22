@@ -60,7 +60,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await shot('patient-page-with-chair', true);
 
   // Replace (pick, old chair, done) and return (fields, error, done).
-  await page.locator('[data-main-action="replace"]').click();
+  await page.locator('[data-chair-action="replace"]').click();
   await expect(open(page).locator('[data-flow-chair], [data-flow-folded]').first()).toBeVisible();
   await shot('replace-pick');
   // Few exact matches: the rest of the free chairs are folded.
@@ -76,7 +76,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await open(page).getByRole('button', { name: 'שמירה', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText('להעביר את מדבקת השם.');
   await shot('replace-done-toast');
-  await page.getByRole('button', { name: 'החזרת הכיסא למחסן' }).first().click();
+  await page.locator('[data-chair-action="return"]').first().click();
   await open(page).getByRole('button', { name: 'החזרה', exact: true }).click();
   await shot('return-missing-fields');
   await open(page).getByRole('radio', { name: 'מחסן מבואה' }).check();

@@ -271,9 +271,10 @@ test('"one door" (2026-12-09): no WCAG 2.0 AA violations in the patient window, 
   await cancel();
 
   // A replacement: step 1 (the chairs), step 2 (the old chair), the review. Nothing is saved.
-  const replace = page.locator('[data-main-action="replace"]').first();
-  if (await replace.count()) {
-    await replace.click();
+  const withChair = page.locator('[data-patient-card]').filter({ has: page.locator('[data-chair-band="chair"][data-chair-state="ready"]') }).first();
+  if (await withChair.count()) {
+    await withChair.locator('[data-patient-open]').click();
+    await page.locator('[data-chair-action="replace"]').click();
     const flow = page.getByRole('dialog');
     await expect(flow.locator('[data-flow-chair]').first()).toBeVisible();
     await scan(page, 'שיוך – בחירת כיסא', found);

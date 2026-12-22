@@ -105,7 +105,8 @@ test('patient page: assign a chair with a note, then return it for repair with t
   await expect(page.getByText('הערה: הכרית נשארה במחלקה')).toBeVisible();
 
   // Return: storage room + "צריך תיקון" + what to fix.
-  await page.getByRole('button', { name: 'החזרת הכיסא למחסן' }).click();
+  // 2026-12-22: the chair's actions are under it ("החלפה · למחסן · לתיקון").
+  await page.locator('[data-chair-area]').getByRole('button', { name: 'למחסן', exact: true }).click();
   const back = page.getByRole('dialog', { name: `החזרת ${chair.assetCode} למחסן` });
   await back.getByRole('button', { name: 'החזרה', exact: true }).click();
   await expect(back.getByText('יש לבחור מחסן')).toBeVisible();
@@ -293,7 +294,7 @@ test('place pages: a department card opens its patients (and the board on a comp
   await expect(page.getByRole('heading', { name: 'כיסאות לפי דגם' })).toHaveCount(0);
   // A patient card opens the patient window, which links to the patient page.
   await page.locator('[data-patient-open]').first().click();
-  await page.locator('[data-patient-window]').getByRole('link', { name: /לדף המטופל/ }).click();
+  await page.locator('[data-patient-window]').getByRole('link', { name: 'היסטוריה ופרטים מלאים' }).click();
   await expect(page).toHaveURL(/\/patients\//);
 
   await page.goto('/locations');

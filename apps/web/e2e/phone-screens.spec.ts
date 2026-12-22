@@ -147,7 +147,7 @@ test('phone screens – Phase 4', async ({ page }, testInfo) => {
   await shot4('department-board');
   await openPatient(page, 'הדגמה מטופל/ת 03');
   await shot4('patient-page');
-  await page.getByRole('button', { name: 'החזרת הכיסא למחסן' }).first().click();
+  await page.locator('[data-chair-action="return"]').first().click();
   await shot4('return-dialog', false);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'בקשה לכיסא' }).click();

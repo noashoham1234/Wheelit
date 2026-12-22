@@ -1,9 +1,7 @@
 import { ChevronLeft, Plus, Star } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError } from '../../api/http.ts';
 import { usePlaces } from '../../api/patients.ts';
-import { setMyDepartments } from '../../auth/session.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { MyDepartmentsToggle } from '../../components/MyDepartmentsToggle.tsx';
@@ -11,10 +9,9 @@ import { useMyDepartments } from '../../lib/myDepartments.ts';
 import { ErrorState, LoadingState } from '../../components/States.tsx';
 import { SearchField } from '../../components/SearchField.tsx';
 import { PatientSearchResults } from './PatientSearchResults.tsx';
-import { useToast } from '../../components/toast-context.ts';
 import { buttonClass } from '../../components/ui.ts';
 import { SCREENS } from '../../app/screens.ts';
-import { PlaceDialog, PLACE_KIND_WORDS, type PlaceEditing, type PlaceKind } from './PlaceDialog.tsx';
+import { PlaceDialog, type PlaceEditing, type PlaceKind } from './PlaceDialog.tsx';
 
 /**
  * One place as a compact row (2026-12-22, approved mockup): a thin stripe in the place color on the
@@ -30,7 +27,7 @@ function PlaceRow({
   active,
   facts,
   warning,
-  star,
+  mine = false,
 }: {
   href: string;
   name: string;
@@ -39,8 +36,8 @@ function PlaceRow({
   active: boolean;
   facts: string[];
   warning?: string;
-  /** The star of "המחלקות שלי" (physiotherapists, departments only). */
-  star?: ReactNode;
+  /** A starred department ("המחלקה שלי", physiotherapists): a small filled star by the name; marked on its page. */
+  mine?: boolean;
 }) {
   const id = `place-${href.split('/').pop()}`;
   const parts = [...(floor ? [`קומה ${floor}`] : []), ...facts];
@@ -50,14 +47,18 @@ function PlaceRow({
         to={href}
         aria-labelledby={`${id}-name`}
         aria-describedby={`${id}-facts`}
-        className={`relative flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border border-navy-100 py-2.5 ps-5 shadow-sm hover:border-navy-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600 ${star ? 'pe-20' : 'pe-10'} ${active ? 'bg-white' : 'bg-navy-50'}`}
+        className={`relative flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border border-navy-100 py-2.5 ps-5 shadow-sm hover:border-navy-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-600 pe-10 ${active ? 'bg-white' : 'bg-navy-50'}`}
       >
         <span aria-hidden="true" data-place-color={color} className="absolute inset-y-0 start-0 w-2" style={{ backgroundColor: color }} />
         <span className="min-w-0 flex-1">
-          <span id={`${id}-name`} className="block text-lg leading-tight font-bold text-navy-950">
-            {name}
+          <span className="flex items-center gap-1.5">
+            {mine ? <Star aria-hidden="true" data-mine-star className="size-4 shrink-0 text-amber-500" fill="currentColor" strokeWidth={1.5} /> : null}
+            <span id={`${id}-name`} className="block text-lg leading-tight font-bold text-navy-950">
+              {name}
+            </span>
           </span>
           <span id={`${id}-facts`} data-place-facts className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-700">
+            {mine ? <span className="sr-only">המחלקה שלי. </span> : null}
             <span>
               {parts.map((part, i) => (
                 <span key={part} className="whitespace-nowrap">
@@ -76,32 +77,9 @@ function PlaceRow({
             )}
           </span>
         </span>
-        {/* The arrow always at the far edge; a star (physiotherapists) sits between it and the text. */}
         <ChevronLeft aria-hidden="true" className="absolute end-3 top-1/2 size-5 -translate-y-1/2 text-navy-400" />
       </Link>
-      {star ? <div className="absolute end-8 top-1/2 -translate-y-1/2">{star}</div> : null}
     </li>
-  );
-}
-
-/**
- * The star of "המחלקות שלי" on a department card (physiotherapists, 2026-12-02): marks or
- * unmarks the department for this user only. Starred departments come first and, with
- * "המחלקות שלי" on, are the only ones shown (with the storage rooms).
- */
-function StarButton({ name, starred, onToggle }: { name: string; starred: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={starred}
-      aria-label={starred ? `הסרת ${name} מהמחלקות שלי` : `סימון ${name} כמחלקה שלי`}
-      title={starred ? 'מהמחלקות שלי – לחיצה להסרה' : 'סימון כמחלקה שלי'}
-      onClick={onToggle}
-      data-star={starred ? 'on' : 'off'}
-      className="flex size-11 shrink-0 items-center justify-center rounded-lg text-amber-500 hover:bg-navy-50"
-    >
-      <Star aria-hidden="true" className="size-6" fill={starred ? 'currentColor' : 'none'} strokeWidth={starred ? 1.5 : 2} />
-    </button>
   );
 }
 
@@ -117,39 +95,27 @@ const freeWord = (n: number) => (n === 0 ? 'אין כיסאות פנויים' : 
 export function LocationsPage() {
   const places = usePlaces();
   const canEdit = useCan('catalogs.edit');
-  const toast = useToast();
   const [adding, setAdding] = useState<PlaceEditing | null>(null);
   const [patientQ, setPatientQ] = useState<string | undefined>(undefined);
   const myDepartments = useMyDepartments('locations');
   const starred = new Set(myDepartments.starred);
 
-  const toggleStar = async (id: string, name: string) => {
-    const next = starred.has(id) ? myDepartments.starred.filter((d) => d !== id) : [...myDepartments.starred, id];
-    try {
-      await setMyDepartments(next);
-      toast.show(starred.has(id) ? `${name} הוסרה מהמחלקות שלך.` : `${name} נוספה למחלקות שלך.`, 'success');
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : 'השמירה נכשלה. נסו שוב.', 'error');
-    }
-  };
-
   // By width (2026-12-22): one column on a phone, 2 on a tablet / an ordinary laptop, 3 on a wide screen – a row is
   // never narrower than 20rem, so its counts stay on one line.
   const grid = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]';
-  /** The section bar: the title ("מחסנים" only – "מחלקות" is already the page title, so it is for screen readers) and the small dark add button. */
-  const sectionBar = (kind: PlaceKind, title: string, visibleTitle: boolean) => (
-    <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2">
-      <h2 id={`${kind}-title`} className={visibleTitle ? 'text-lg font-bold text-navy-700' : 'sr-only'}>
-        {title}
-      </h2>
-      {canEdit ? (
-        <button type="button" data-add-place={kind} className={buttonClass('primary', 'ms-auto min-h-10! px-3! text-sm!')} onClick={() => setAdding({ kind })}>
-          <Plus aria-hidden="true" className="size-4" />
-          {PLACE_KIND_WORDS[kind].add}
-        </button>
-      ) : null}
-    </div>
-  );
+  /** "המחלקות שלי", "הוספת מחלקה" and "הוספת מחסן": one small size (2026-12-22). */
+  const smallButton = 'min-h-10! px-3! text-sm!';
+  const addButton = (kind: PlaceKind, short: string) =>
+    canEdit ? (
+      <button type="button" data-add-place={kind} className={buttonClass('primary', `shrink-0 ${smallButton}`)} onClick={() => setAdding({ kind })}>
+        <Plus aria-hidden="true" className="size-4" />
+        {/* A phone shows "+ מחלקה"; the name stays "הוספת מחלקה". */}
+        <span>
+          <span className="max-sm:sr-only">הוספת </span>
+          {short}
+        </span>
+      </button>
+    ) : null;
 
   // Starred first (stable: the catalog order otherwise); with "המחלקות שלי" on, only those.
   const departments = (places.data?.departments ?? [])
@@ -159,15 +125,21 @@ export function LocationsPage() {
   return (
     <>
       <PageHeader title={SCREENS.locations.label} />
-      <SearchField
-        id="patient-search"
-        label="חיפוש מטופל/ת לפי שם"
-        hideLabel
-        placeholder="חיפוש מטופל/ת לפי שם"
-        value={patientQ}
-        onChange={setPatientQ}
-        className="mb-6 flex flex-col sm:max-w-md"
-      />
+      {/* One toolbar (2026-12-22): the search, "המחלקות שלי" and "הוספת מחלקה" at its end; a phone puts the search on
+          its own line and the two buttons under it. The departments start right below. */}
+      <div data-locations-tools className="mb-3 flex flex-wrap items-center gap-2">
+        <SearchField
+          id="patient-search"
+          label="חיפוש מטופל/ת לפי שם"
+          hideLabel
+          placeholder="חיפוש מטופל/ת לפי שם"
+          value={patientQ}
+          onChange={setPatientQ}
+          className="flex basis-full flex-col sm:max-w-md sm:flex-1 sm:basis-auto"
+        />
+        <MyDepartmentsToggle state={myDepartments} />
+        <span className="ms-auto">{addButton('departments', 'מחלקה')}</span>
+      </div>
       {patientQ ? (
         <PatientSearchResults q={patientQ} />
       ) : places.isPending ? (
@@ -177,12 +149,10 @@ export function LocationsPage() {
       ) : (
         <div className="space-y-8">
           <section aria-labelledby="departments-title">
-            {sectionBar('departments', 'מחלקות', false)}
-            {myDepartments.available ? (
-              <div className="mb-3">
-                <MyDepartmentsToggle state={myDepartments} />
-              </div>
-            ) : null}
+            {/* "מחלקות" is the page title – the section title is for screen readers only. */}
+            <h2 id="departments-title" className="sr-only">
+              מחלקות
+            </h2>
             <ul className={grid}>
               {departments.map((d) => (
                 <PlaceRow
@@ -194,14 +164,19 @@ export function LocationsPage() {
                   active={d.active}
                   facts={[patientsWord(d.activePatients), chairsWord(d.chairs)]}
                   warning={d.withoutChair > 0 ? `${d.withoutChair} בלי כיסא` : undefined}
-                  star={myDepartments.canStar ? <StarButton name={d.name} starred={starred.has(d.id)} onToggle={() => void toggleStar(d.id, d.name)} /> : null}
+                  mine={myDepartments.canStar && starred.has(d.id)}
                 />
               ))}
             </ul>
           </section>
 
-          <section aria-labelledby="storage-title">
-            {sectionBar('storage', 'מחסנים', true)}
+          <section aria-labelledby="storage-title" className="pt-3">
+            <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-2">
+              <h2 id="storage-title" className="text-lg font-bold text-navy-700">
+                מחסנים
+              </h2>
+              {addButton('storage', 'מחסן')}
+            </div>
             <ul className={grid}>
               {places.data.storageRooms.map((s) => (
                 <PlaceRow
