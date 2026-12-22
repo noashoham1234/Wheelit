@@ -1,7 +1,7 @@
 import { Accessibility, ArrowRight, PenLine, QrCode, UserRound } from 'lucide-react';
 import { sortPatients, type PatientSort } from '@galgalook/shared';
 import { useState, type ReactNode } from 'react';
-import { PatientFacts, PatientSortSelect } from '../../components/PatientFacts.tsx';
+import { PatientFacts, PatientSortToggle } from '../../components/PatientFacts.tsx';
 import { useIsPhone } from '../../lib/device.ts';
 import { useCatalogs, useWheelchairList } from '../../api/hooks.ts';
 import { usePatients } from '../../api/patients.ts';
@@ -67,7 +67,7 @@ function PickPatients({ onDone, onManual }: { onDone: (ids: string[]) => void; o
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <SearchField label="חיפוש מטופל/ת" placeholder="חיפוש לפי שם" value={q} onChange={setQ} className="flex min-w-60 flex-1 flex-col gap-1.5 sm:max-w-sm" />
-          <PatientSortSelect value={sort} onChange={setSort} />
+          <PatientSortToggle value={sort} onChange={setSort} />
         </div>
         {patients.isPending ? (
           <LoadingState label="טוען מטופלים…" />

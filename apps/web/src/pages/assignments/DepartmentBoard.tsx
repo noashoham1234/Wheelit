@@ -35,13 +35,13 @@ import { SelectedMark, SelectionModeButton } from '../../components/Selection.ts
 import { patientsChosenLabel, selectedFrame } from '../../lib/selection.ts';
 import { useLongPress } from '../../lib/useLongPress.ts';
 import { useIsPhone } from '../../lib/device.ts';
-import { PatientSortSelect } from '../../components/PatientFacts.tsx';
+import { PatientSortToggle } from '../../components/PatientFacts.tsx';
 import { SWIPE_DISTANCE, SWIPE_MAX, useSwipe } from '../../lib/useSwipe.ts';
 import { AssignDialog, ReturnDialog } from './AssignmentDialogs.tsx';
 import { WaitingTag } from './WaitingTag.tsx';
 import { PresenceTag } from '../patients/PresenceTag.tsx';
 import type { PickedPatient } from './Pickers.tsx';
-import { ChairBand, isGiveChairAction, MainActionButton, PatientWindow, TemporaryLine, useMainAction } from '../patients/PatientActions.tsx';
+import { ChairBand, MainActionButton, PatientWindow, TemporaryLine, useMainAction } from '../patients/PatientActions.tsx';
 import { AppSelect } from '../../components/AppSelect.tsx';
 
 /** A chair on the board: free (in a storage room) or with a patient (`from`). */
@@ -285,8 +285,11 @@ function PatientCard({
         ) : null}
         {/* A temporary chair while the private one is in repair (never dragged); returning it is in the window. */}
         <TemporaryLine p={patient} />
-        {/* 2026-12-22: a card shows only the dark "שיוך כיסא" / "שיוך כיסא זמני"; replacing, returning and repairs are in the window. */}
-        {isGiveChairAction(main) && !selecting && !target ? <MainActionButton action={main} size="md" /> : null}
+        {/*
+          2026-12-22: a card shows only the dark "שיוך כיסא" / "שיוך כיסא זמני", and the light "החזרת הכיסא למחסן" for a patient
+          who left with a chair (something to take care of); replacing and repairs are in the window.
+        */}
+        {main && ['assign', 'temporary', 'return'].includes(main.testId) && !selecting && !target ? <MainActionButton action={main} size="md" /> : null}
       </div>
     </li>
   );
@@ -437,7 +440,7 @@ export function DepartmentBoard({ departmentId }: { departmentId: string }) {
           onChange={setPatientQ}
           className="flex basis-full flex-col lg:max-w-sm lg:min-w-0 lg:flex-1 lg:basis-48"
         />
-        <PatientSortSelect value={sort} onChange={setSort} compact className="max-lg:min-w-0 max-lg:flex-1" />
+        <PatientSortToggle value={sort} onChange={setSort} className="max-lg:min-w-0 max-lg:flex-1" />
         {canPick ? (
           <SelectionModeButton on={selecting} onChange={(on) => (on ? setSelecting(true) : stopSelecting())} purpose="labels" className="min-h-10! px-3! text-sm! max-lg:min-w-0 max-lg:flex-1" />
         ) : null}

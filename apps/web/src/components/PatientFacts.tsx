@@ -1,8 +1,7 @@
-import { PATIENT_SORT_LABELS, PATIENT_SORTS, type PatientListItem, type PatientSort } from '@galgalook/shared';
+import type { PatientListItem, PatientSort } from '@galgalook/shared';
+import { ArrowUpDown } from 'lucide-react';
 import { useId } from 'react';
-import { useIsPhone } from '../lib/device.ts';
 import { formatDate } from '../lib/format.ts';
-import { inputClass } from './ui.ts';
 
 /**
  * A small line that tells two patients with the same name apart (2026-12-07 – the same name may
@@ -27,38 +26,34 @@ export function PatientFacts({ patient, className = '' }: { patient: Pick<Patien
   );
 }
 
-const COMPACT_SORT_LABELS: Record<PatientSort, string> = { name: 'א"ב', newest: 'חדשים קודם' };
+/** The short words on the sort button. */
+const SORT_WORDS: Record<PatientSort, string> = { name: 'א"ב', newest: 'חדשים קודם' };
+/** The name for screen readers – it holds the visible word (WCAG 2.5.3). */
+const SORT_NAMES: Record<PatientSort, string> = { name: 'לפי א"ב', newest: 'חדשים קודם' };
+const OTHER_SORT: Record<PatientSort, PatientSort> = { name: 'newest', newest: 'name' };
 
-/** "מיון": by name (default) or the newest first. */
-export function PatientSortSelect({
-  value,
-  onChange,
-  className = '',
-  compact = false,
-}: {
-  value: PatientSort;
-  onChange: (sort: PatientSort) => void;
-  className?: string;
-  /** Small, its title only for screen readers (the department page toolbar, 2026-12-22). */
-  compact?: boolean;
-}) {
-  const id = useId();
-  const phone = useIsPhone();
-  // The toolbar's short words (2026-12-22, as in the mockup): a phone "א"ב", a computer "מיון: א"ב".
-  const label = (sort: PatientSort) => (!compact ? PATIENT_SORT_LABELS[sort] : `${phone ? '' : 'מיון: '}${COMPACT_SORT_LABELS[sort]}`);
+/**
+ * "מיון" (2026-12-22: one small button instead of a list, everywhere a patient list is sorted): the arrows ↕ and the
+ * current order – "א"ב" / "חדשים קודם"; a click switches to the other one. Screen readers: "מיון: לפי א"ב" and what a
+ * click does. The choice lives in the screen's state, as before.
+ */
+export function PatientSortToggle({ value, onChange, className = '' }: { value: PatientSort; onChange: (sort: PatientSort) => void; className?: string }) {
+  const hintId = useId();
+  const next = OTHER_SORT[value];
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className={compact ? 'sr-only' : 'font-medium text-navy-900'}>
-        מיון
-      </label>
-      {/* A plain list (user, 2026-12-10): the side-by-side buttons broke words on a phone. */}
-      <select id={id} className={compact ? `${inputClass} min-h-10! ps-2 pe-7 text-sm!` : inputClass} value={value} onChange={(e) => onChange(e.target.value as PatientSort)} data-patient-sort>
-        {PATIENT_SORTS.map((s) => (
-          <option key={s} value={s}>
-            {label(s)}
-          </option>
-        ))}
-      </select>
-    </div>
+    <button
+      type="button"
+      onClick={() => onChange(next)}
+      aria-label={`מיון: ${SORT_NAMES[value]}`}
+      aria-describedby={hintId}
+      data-patient-sort={value}
+      className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-navy-200 bg-white px-3 text-sm font-semibold whitespace-nowrap text-navy-900 hover:bg-navy-50 ${className}`}
+    >
+      <ArrowUpDown aria-hidden="true" className="size-4 text-navy-600" />
+      {SORT_WORDS[value]}
+      <span id={hintId} className="sr-only">
+        לחיצה: מיון {SORT_NAMES[next]}
+      </span>
+    </button>
   );
 }

@@ -1,10 +1,9 @@
 import { sortPatients, type PatientSort } from '@galgalook/shared';
 import { ChevronLeft } from 'lucide-react';
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCatalogs } from '../../api/hooks.ts';
 import { usePatients } from '../../api/patients.ts';
-import { PatientFacts, PatientSortSelect } from '../../components/PatientFacts.tsx';
+import { PatientFacts } from '../../components/PatientFacts.tsx';
 import { PlaceDot } from '../../components/PlaceColor.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { cardClass } from '../../components/ui.ts';
@@ -14,18 +13,14 @@ import { WaitingTag } from '../assignments/WaitingTag.tsx';
 /**
  * "חיפוש מטופל/ת" on "מחלקות" (2026-12-02, instead of the patients screen): every patient
  * whose name matches, in all departments (also expected ones and those who left), with the
- * department and the chair. A row opens the patient page.
+ * department and the chair. A row opens the patient page. The order is the toolbar's sort button (2026-12-22).
  */
-export function PatientSearchResults({ q }: { q: string }) {
+export function PatientSearchResults({ q, sort }: { q: string; sort: PatientSort }) {
   const patients = usePatients({ q, status: 'all' });
   const catalogs = useCatalogs();
   const colorOf = (departmentId: string) => catalogs.data?.locations.find((l) => l.departmentId === departmentId)?.color;
-  const [sort, setSort] = useState<PatientSort>('name');
   return (
     <section className={cardClass} aria-label="תוצאות החיפוש" aria-busy={patients.isFetching}>
-      <div className="flex justify-end border-b border-navy-100 px-4 py-2">
-        <PatientSortSelect value={sort} onChange={setSort} />
-      </div>
       {patients.isPending ? (
         <LoadingState label="מחפשים…" />
       ) : patients.isError ? (

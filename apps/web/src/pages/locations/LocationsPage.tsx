@@ -1,4 +1,5 @@
 import { ChevronLeft, Plus, Star } from 'lucide-react';
+import type { PatientSort } from '@galgalook/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePlaces } from '../../api/patients.ts';
@@ -8,6 +9,7 @@ import { MyDepartmentsToggle } from '../../components/MyDepartmentsToggle.tsx';
 import { useMyDepartments } from '../../lib/myDepartments.ts';
 import { ErrorState, LoadingState } from '../../components/States.tsx';
 import { SearchField } from '../../components/SearchField.tsx';
+import { PatientSortToggle } from '../../components/PatientFacts.tsx';
 import { PatientSearchResults } from './PatientSearchResults.tsx';
 import { buttonClass } from '../../components/ui.ts';
 import { SCREENS } from '../../app/screens.ts';
@@ -97,6 +99,7 @@ export function LocationsPage() {
   const canEdit = useCan('catalogs.edit');
   const [adding, setAdding] = useState<PlaceEditing | null>(null);
   const [patientQ, setPatientQ] = useState<string | undefined>(undefined);
+  const [sort, setSort] = useState<PatientSort>('name');
   const myDepartments = useMyDepartments('locations');
   const starred = new Set(myDepartments.starred);
 
@@ -137,11 +140,18 @@ export function LocationsPage() {
           onChange={setPatientQ}
           className="flex basis-full flex-col sm:max-w-md sm:flex-1 sm:basis-auto"
         />
-        <MyDepartmentsToggle state={myDepartments} />
-        <span className="ms-auto">{addButton('departments', 'מחלקה')}</span>
+        {/* While searching (every department): the sort button; "המחלקות שלי" and "הוספת מחלקה" come back after. */}
+        {patientQ ? (
+          <PatientSortToggle value={sort} onChange={setSort} />
+        ) : (
+          <>
+            <MyDepartmentsToggle state={myDepartments} />
+            <span className="ms-auto">{addButton('departments', 'מחלקה')}</span>
+          </>
+        )}
       </div>
       {patientQ ? (
-        <PatientSearchResults q={patientQ} />
+        <PatientSearchResults q={patientQ} sort={sort} />
       ) : places.isPending ? (
         <LoadingState />
       ) : places.isError ? (

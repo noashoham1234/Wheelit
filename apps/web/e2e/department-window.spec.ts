@@ -32,6 +32,13 @@ async function server(page: Page) {
     privateChair: (ownerId: string) => call<{ id: string; assetCode: string }>('/wheelchairs', { ...base, storageLocationId: '', ownership: 'private', ownerPatientId: ownerId }),
     assign: (wheelchairId: string, patientId: string) => call('/assignments', { wheelchairId, patientId }),
     repair: (wheelchairId: string) => call(`/wheelchairs/${wheelchairId}/repairs`, { note: null }),
+    leave: async (patientId: string, firstName: string) => {
+      const res = await page.request.put(`/api/v1/patients/${patientId}`, {
+        headers,
+        data: { firstName, lastName: 'חלון', departmentId: department.id, presence: 'left', allowDuplicateName: true },
+      });
+      expect(res.status(), await res.text()).toBeLessThan(400);
+    },
   };
 }
 
@@ -153,4 +160,77 @@ test('a private chair in repair: without a temporary chair the dark "שיוך כ
   await expect(win.locator('[data-main-action]')).toHaveCount(0);
   await win.locator('[data-chair-action="return-temporary"]').click();
   await expect(page.getByRole('dialog', { name: `החזרת ${spare.assetCode} למחסן` })).toBeVisible();
+});
+
+test('sort = one small button (↕ + "א"ב" / "חדשים קודם"); on "מחלקות" it joins the toolbar while searching and the results start right below', async ({ page }, testInfo) => {
+  const tag = `מיון${word(testInfo.project.name)}${Date.now() % 100000}`;
+  const api = await server(page);
+  // Created "א…" first, then "ת…": by name א, ת; the newest first ת, א.
+  const alef = await api.patient(`א${tag}`);
+  const tav = await api.patient(`ת${tag}`);
+  await loginViaApi(page, PHYSIO);
+
+  // The department page: a button, not a list.
+  await openDepartmentPage(page, api.department.id, tag);
+  const tools = page.locator('[data-board-tools]');
+  await expect(tools.locator('select')).toHaveCount(0);
+  const sort = tools.locator('[data-patient-sort]');
+  await expect(sort).toHaveAttribute('data-patient-sort', 'name');
+  await expect(sort).toHaveAccessibleName('מיון: לפי א"ב');
+  await expect(sort).toHaveAccessibleDescription('לחיצה: מיון חדשים קודם');
+  await expect(sort).toContainText('א"ב');
+  const names = page.locator('[data-patient-card]');
+  await expect(names).toHaveCount(2);
+  await expect(names.first()).toHaveAttribute('data-patient-card', alef.displayName);
+  await sort.click();
+  await expect(sort).toHaveAccessibleName('מיון: חדשים קודם');
+  await expect(sort).toContainText('חדשים קודם');
+  await expect(names.first()).toHaveAttribute('data-patient-card', tav.displayName);
+
+  // "מחלקות": while searching the sort button is in the toolbar; "המחלקות שלי" / "הוספת מחלקה" are hidden.
+  await page.goto('/locations');
+  const bar = page.locator('[data-locations-tools]');
+  await expect(bar.locator('[data-patient-sort]')).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' }).fill(tag);
+  const results = page.getByRole('region', { name: 'תוצאות החיפוש' });
+  await expect(results.locator('[data-patient-result]')).toHaveCount(2);
+  await expect(bar.locator('[data-patient-sort]')).toBeVisible();
+  await expect(bar.locator('[data-add-place], [data-my-departments]')).toHaveCount(0);
+  // No sort area above the results: they start right under the toolbar.
+  await expect(results.locator('[data-patient-sort], select')).toHaveCount(0);
+  const gap = await page.evaluate(() => document.querySelector('[aria-label="תוצאות החיפוש"]')!.getBoundingClientRect().top - document.querySelector('[data-locations-tools]')!.getBoundingClientRect().bottom);
+  expect(gap).toBeLessThanOrEqual(16);
+  await expect(results.locator('[data-patient-result]').first()).toHaveAttribute('data-patient-result', alef.displayName);
+  await bar.locator('[data-patient-sort]').click();
+  await expect(results.locator('[data-patient-result]').first()).toHaveAttribute('data-patient-result', tav.displayName);
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).include('main').analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  // Clearing the search brings the buttons back.
+  await page.getByRole('searchbox', { name: 'חיפוש מטופל/ת לפי שם' }).fill('');
+  await expect(bar.locator('[data-patient-sort]')).toHaveCount(0);
+  await expect(bar.locator('[data-add-place="departments"]')).toBeVisible();
+});
+
+test('a patient who left with a chair: the light "החזרת הכיסא למחסן" on the card; "למחסן" in the window', async ({ page }, testInfo) => {
+  const tag = `עזב${word(testInfo.project.name)}${Date.now() % 100000}`;
+  const api = await server(page);
+  const left = await api.patient(tag);
+  const chair = await api.chair();
+  await api.assign(chair.id, left.id);
+  await api.leave(left.id, tag);
+  await loginViaApi(page, PHYSIO);
+  await openDepartmentPage(page, api.department.id, tag);
+  const card = page.locator(`[data-patient-card="${left.displayName}"]`);
+  await expect(card.locator('[data-presence]')).toContainText('עזב/ה את המוסד');
+  const back = card.locator('[data-main-action="return"]');
+  await expect(back).toHaveText('החזרת הכיסא למחסן');
+  // Light, not dark (dark = giving a chair).
+  await expect(back).not.toHaveClass(/bg-navy-900/);
+  await expect(back).toHaveClass(/bg-white/);
+  await card.locator('[data-patient-open]').click();
+  const win = page.locator('[data-patient-window]');
+  await expect(win.locator('[data-chair-action]')).toHaveText(['למחסן', 'לתיקון']);
+  await page.keyboard.press('Escape');
+  await back.click();
+  await expect(page.getByRole('dialog', { name: `החזרת ${chair.assetCode} למחסן` })).toBeVisible();
 });
