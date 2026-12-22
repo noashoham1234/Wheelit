@@ -175,11 +175,15 @@ test('"הצהרת נגישות" is public, linked from the login screen and the 
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByTestId('toasts')).toContainText('נשמר.');
 
-  // On a computer: from the top bar's user menu (2026-12-22 – no longer at the bottom of the side bar).
+  // On a computer: a small visible link at the bottom of the side bar (easy to find from every screen), and also in the
+  // top bar's user menu (2026-12-22).
   await page.goto('/wheelchairs');
-  await expect(page.getByRole('navigation', { name: 'ניווט ראשי' }).locator('xpath=ancestor::aside').getByRole('link', { name: 'הצהרת נגישות' })).toHaveCount(0);
+  const sideLink = page.getByRole('navigation', { name: 'ניווט ראשי' }).locator('xpath=ancestor::aside').getByRole('link', { name: 'הצהרת נגישות' });
+  await expect(sideLink).toBeVisible();
   await page.getByRole('button', { name: /תפריט החשבון/ }).click();
-  await page.getByRole('link', { name: 'הצהרת נגישות' }).click();
+  await expect(page.locator('header').getByRole('link', { name: 'הצהרת נגישות' })).toHaveAttribute('href', '/accessibility');
+  await page.keyboard.press('Escape');
+  await sideLink.click();
   const coordinator = page.locator('[data-coordinator]');
   await expect(coordinator).toContainText('רכזת נגישות לבדיקה');
   await expect(coordinator.getByRole('link', { name: '03-7654321' })).toHaveAttribute('href', 'tel:037654321');

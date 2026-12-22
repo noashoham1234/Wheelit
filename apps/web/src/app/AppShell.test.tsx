@@ -135,13 +135,15 @@ describe('AppShell', () => {
     view.unmount();
   });
 
-  it('the computer side bar (2026-12-22): no tagline under the logo, no account area, no accessibility link', () => {
+  it('the computer side bar (2026-12-22): no tagline under the logo, no account area; the accessibility statement stays a visible link at its end', () => {
     setAuthStateForTests({ status: 'authenticated', user: manager });
     renderShell();
     expect(screen.queryByText('ניהול כיסאות גלגלים')).toBeNull();
     expect(screen.queryByRole('region', { name: 'החשבון שלי' })).toBeNull();
     const aside = screen.getByRole('navigation', { name: 'ניווט ראשי' }).closest('aside')!;
-    expect(within(aside).queryByRole('link', { name: 'הצהרת נגישות' })).toBeNull();
+    const links = within(aside).getAllByRole('link');
+    expect(links.at(-1)).toHaveTextContent('הצהרת נגישות');
+    expect(links.at(-1)).toHaveAttribute('href', '/accessibility');
   });
 
   it('the end of the phone menu: name, role, החלפת סיסמה, יציאה מכל המכשירים, יציאה, then הצהרת נגישות', async () => {

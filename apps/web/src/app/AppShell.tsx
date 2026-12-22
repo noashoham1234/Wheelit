@@ -45,8 +45,9 @@ function useVisibleNavGroups() {
 }
 
 /**
- * The side menu. The account items (name, role, החלפת סיסמה, יציאה…) and "הצהרת נגישות" are at its end only in the
- * phone menu (`account`); a computer has them in the top bar's user menu (2026-12-22).
+ * The side menu. The account items (name, role, החלפת סיסמה, יציאה…) are at its end only in the phone menu
+ * (`account`); a computer has them in the top bar's user menu (2026-12-22). "הצהרת נגישות" is a small visible link at
+ * the end on every device (the standard: easy to find from every screen) – on a computer also in the user menu.
  */
 function SideNavContent({ onNavigate, account = false }: { onNavigate?: () => void; account?: boolean }) {
   const groups = useVisibleNavGroups();
@@ -75,17 +76,13 @@ function SideNavContent({ onNavigate, account = false }: { onNavigate?: () => vo
           </div>
         ))}
       </nav>
-      {account ? (
-        <>
-          <UserPanel onNavigate={onNavigate} />
-          {/* 6c: the accessibility statement, from every screen (on a computer: in the top-bar user menu). */}
-          <p className="px-6 pb-5">
-            <Link to="/accessibility" onClick={onNavigate} className="text-sm text-navy-100 underline underline-offset-2 hover:text-white">
-              הצהרת נגישות
-            </Link>
-          </p>
-        </>
-      ) : null}
+      {account ? <UserPanel onNavigate={onNavigate} /> : null}
+      {/* 6c: the accessibility statement, from every screen. */}
+      <p className="px-6 pb-5">
+        <Link to="/accessibility" onClick={onNavigate} className="text-sm text-navy-100 underline underline-offset-2 hover:text-white">
+          הצהרת נגישות
+        </Link>
+      </p>
     </>
   );
 }
