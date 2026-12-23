@@ -35,11 +35,11 @@ test('"שליחה לתיקון" in one click with "ביטול"; then again, and 
   await loginViaApi(page, PHYSIO);
   await page.goto(`/wheelchairs/${chair.id}`);
   // One click: no dialog, no note.
-  await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
+  await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const toasts = page.getByTestId('toasts');
   await expect(toasts).toContainText(`${chair.assetCode} נשלח לתיקון.`);
-  await expect(page.getByRole('button', { name: 'חזר מתיקון' })).toBeVisible();
+  await expect(page.locator('[data-chair-where] [data-chair-action="back-from-repair"]')).toBeVisible();
   // "ביטול" in the message: light with a border and an undo arrow – never the printer (review 2026-12-09).
   const undo = toasts.getByRole('button', { name: 'ביטול' });
   await expect(undo).toHaveAttribute('data-toast-action', 'secondary');
@@ -47,11 +47,14 @@ test('"שליחה לתיקון" in one click with "ביטול"; then again, and 
   await expect(undo.locator('[data-toast-icon="print"]')).toHaveCount(0);
   await undo.click();
   await expect(toasts).toContainText('השליחה לתיקון בוטלה.');
-  await expect(page.getByRole('button', { name: 'שליחה לתיקון' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${chair.assetCode} – פנוי – מחסן מבואה`);
+  await expect(page.locator('[data-chair-where] [data-chair-action="repair"]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
+  await expect(page.locator('[data-chair-where]')).toContainText(`מחסן מבואה`);
+  await expect(page.locator('[data-chair-holder]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${chair.assetCode} – מחסן מבואה`);
+  await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
+  await expect(page.locator('[data-chair-where]')).toContainText(`מחסן מבואה`);
   await page.goto('/maintenance');
   const row = page.locator(`[data-repair-row="${chair.assetCode}"]`);
   await expect(row).toContainText('בתיקון מהיום');
@@ -59,8 +62,10 @@ test('"שליחה לתיקון" in one click with "ביטול"; then again, and 
   await expect(row).toHaveCount(0);
 
   await page.goto(`/wheelchairs/${chair.id}`);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${chair.assetCode} – פנוי – מחסן מבואה`);
-  await expect(page.getByRole('button', { name: 'שליחה לתיקון' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
+  await expect(page.locator('[data-chair-where]')).toContainText(`מחסן מבואה`);
+  await expect(page.locator('[data-chair-holder]')).toHaveCount(0);
+  await expect(page.locator('[data-chair-where] [data-chair-action="repair"]')).toBeVisible();
 });
 
 test('the maintenance form: without a link only the mark; with a link it opens at once and the chair code is copied', async ({ page, context }, testInfo) => {
@@ -80,12 +85,12 @@ test('the maintenance form: without a link only the mark; with a link it opens a
   });
   const toasts = page.getByTestId('toasts');
   await page.goto(`/wheelchairs/${chair.id}`);
-  await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
+  await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
   await expect(toasts).toContainText(`${chair.assetCode} נשלח לתיקון.`);
   await expect(toasts).toContainText('אין קישור לטופס התחזוקה');
-  await expect(page.getByRole('button', { name: 'חזר מתיקון' })).toBeVisible();
+  await expect(page.locator('[data-chair-where] [data-chair-action="back-from-repair"]')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual([]);
-  await page.getByRole('button', { name: 'חזר מתיקון' }).click();
+  await page.locator('[data-chair-where] [data-chair-action="back-from-repair"]').click();
 
   // The link in "הגדרות מוסד".
   await page.goto('/admin/institution');
@@ -98,9 +103,9 @@ test('the maintenance form: without a link only the mark; with a link it opens a
   await expect(page.getByTestId('toasts').getByText('נשמר.')).toBeVisible();
   try {
     await page.goto(`/wheelchairs/${chair.id}`);
-    await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
+    await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
     await expect(toasts).toContainText(`${chair.assetCode} נשלח לתיקון. הקוד הועתק.`);
-    await expect(page.getByRole('button', { name: 'חזר מתיקון' })).toBeVisible();
+    await expect(page.locator('[data-chair-where] [data-chair-action="back-from-repair"]')).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(['https://forms.example/maintenance']);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(chair.assetCode);
   } finally {
@@ -112,15 +117,16 @@ test('the maintenance form: without a link only the mark; with a link it opens a
   }
 });
 
-test('the chair page header buttons share one height; "הוצאה משימוש" is in ⋮, greyed out with its reason on the screen', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the full set of buttons is on the computer chair page');
+test('the chair page: the chair\'s buttons share one height; "הוצאה משימוש" is in ⋮, greyed out with its reason on the screen', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one device is enough');
   await loginViaApi(page, ADMIN);
   await page.goto('/wheelchairs?status=assigned');
-  await page.locator('main li a[href^="/wheelchairs/"]').first().click();
+  // An institution chair (a private one has only the repair button).
+  await page.locator('[data-chair-row]').filter({ hasNot: page.locator('[data-private]') }).first().locator('a').click();
   // Wait for the chair page (its ⋮) before measuring.
   await expect(page.getByRole('button', { name: /^פעולות נוספות עבור WC-/ })).toBeVisible();
-  const header = page.locator('[data-page-header]');
-  const buttons = header.locator('a, button').filter({ visible: true });
+  // 2026-12-22: the header holds only ⋮; the buttons are under "איפה הכיסא".
+  const buttons = page.locator('[data-chair-where] [data-chair-action]').filter({ visible: true });
   const heights = await buttons.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(heights.length).toBeGreaterThanOrEqual(3);
   expect(new Set(heights).size).toBe(1);
@@ -139,14 +145,14 @@ test('the edit form has no condition (2026-12-08) and saving never changes it', 
   await loginViaApi(page, PHYSIO);
   // Send it to repair, then edit and save: it stays "בתיקון".
   await page.goto(`/wheelchairs/${chair.id}`);
-  await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
-  await expect(page.getByRole('button', { name: 'חזר מתיקון' })).toBeVisible();
+  await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
+  await expect(page.locator('[data-chair-where] [data-chair-action="back-from-repair"]')).toBeVisible();
   await page.goto(`/wheelchairs/${chair.id}/edit`);
   await expect(page.getByText('מצב תקינות')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'יצרן (רשות)', exact: true }).fill('יצרן עריכה');
   await page.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
-  await expect(page.getByRole('button', { name: 'חזר מתיקון' })).toBeVisible();
+  await expect(page.locator('[data-chair-where] [data-chair-action="back-from-repair"]')).toBeVisible();
 });
 
 test('"מנהל/ת מוסד" has no "תחזוקה" (2026-12-17) and no repair buttons on a chair', async ({ page }) => {

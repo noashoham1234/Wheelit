@@ -32,7 +32,7 @@ import { focusFirstError } from '../../../lib/focusError.ts';
 import { RequestDialog } from '../../requests/RequestParts.tsx';
 import { openMaintenanceForm } from '../../repairs/maintenanceForm.ts';
 import { usePatientActiveRequest } from '../../../api/chairRequests.ts';
-import { DialogAlert } from '../AssignmentFields.tsx';
+import { DialogAlert, StorageChips } from '../AssignmentFields.tsx';
 import { RequestQuestion } from '../RequestQuestion.tsx';
 import { useChainToast } from './useChainToast.ts';
 import { ScanChairDialog } from '../ScanChairDialog.tsx';
@@ -723,24 +723,7 @@ function OldChairStep({
   const here = kind !== 'patient' && savesHere({ kind: 'storage', storageId: '', storageName: '' });
   const chosen = state.links[0]?.chair;
   /** The storage rooms as small choices under the chosen option (the repair asks it too: where it waits). */
-  const rooms$ = (legend: string) => (
-    <div role="radiogroup" aria-label={legend} className="ms-9 flex flex-wrap gap-1.5" data-storage-chips>
-      {rooms.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          role="radio"
-          aria-checked={storageId === r.id}
-          onClick={() => setStorageId(r.id)}
-          className={`min-h-10 rounded-full border px-3 text-sm font-medium whitespace-nowrap ${
-            storageId === r.id ? 'border-navy-900 bg-navy-900 text-white' : 'border-navy-200 bg-white text-navy-900 hover:bg-navy-50'
-          }`}
-        >
-          {r.name}
-        </button>
-      ))}
-    </div>
-  );
+  const rooms$ = (legend: string) => <StorageChips legend={legend} value={storageId} onChange={setStorageId} className="ms-9" />;
   const choose = (k: OldChairPlan['kind']) => {
     setKind(k);
     setError(null);

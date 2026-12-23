@@ -18,7 +18,6 @@ test('by hand: two models, a manufacturer, an older date → the codes and "הד
   await expect(page.getByRole('heading', { name: 'הוספת כיסאות', level: 1 })).toBeVisible();
   await expect(page.getByLabel('תאריך רכישה')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   // 2026-12-08: "של מי הכיסא" first; no serial numbers.
-  await expect(page.getByRole('radio', { name: 'של המוסד' })).toBeChecked();
   await expect(page.getByText('מספר סידורי')).toHaveCount(0);
 
   // Nothing chosen: the errors are shown, nothing is added.
@@ -81,10 +80,18 @@ test('the full single-chair form is still reachable from "הוספת כיסאו�
   await expect(page.getByLabel('תאריך רכישה')).not.toHaveAttribute('max', /.+/);
 });
 
-test('a private chair from "הוספת כיסאות": the chair form for one chair, its owner chosen', async ({ page }) => {
+test('"הוספת כיסאות" adds the institution\'s chairs (2026-12-22): no "של מי הכיסא"; a private chair through the single-chair form', async ({ page }) => {
   await loginViaApi(page, ADMIN);
   await page.goto('/wheelchairs/add');
-  await page.getByRole('radio', { name: 'פרטי (של מטופל/ת)' }).check();
+  await expect(page.locator('[data-addition-ownership]')).toHaveCount(0);
+  await expect(page.getByText('של מי הכיסא')).toHaveCount(0);
+  // "לאיזה מחסן?": small choices in ONE row.
+  const rooms = page.locator('[data-storage-chips]').getByRole('radio');
+  await expect(rooms).toHaveCount(3);
+  const tops = await rooms.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+  expect(tops).toBe(1);
+  await page.getByRole('link', { name: /הוספת כיסא בודד עם כל הפרטים/ }).click();
+  await page.getByRole('radio', { name: 'פרטי' }).check();
   await expect(page.getByText('הבעלים *')).toBeVisible();
   // The fields of the chair form, in this order (2026-12-08).
   const labels = await page.locator('form label').allTextContents();

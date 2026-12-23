@@ -148,7 +148,8 @@ test('patient page: assign a chair in ONE step, then return it for repair with t
 
   // The first chair is in repair in that storage room, and cannot be assigned until it is fixed.
   await page.getByRole('link', { name: new RegExp(`^${chair.assetCode} ·`) }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${chair.assetCode} – מחסן מבואה`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
+  await expect(page.locator('[data-chair-where]')).toContainText(`מחסן מבואה`);
   await expect(page.getByRole('button', { name: /שיוך למטופל\/ת/ })).toBeDisabled();
 });
 
@@ -172,9 +173,11 @@ test('chair page: assign to a patient, then replace the chair (old one back to s
   await expect(flow.locator(`[data-flow-chair="${first.assetCode}"]`).first()).toHaveAttribute('aria-checked', 'true');
   await flow.locator('[data-flow-save]').click();
   await (await expectDone(page, first.assetCode, patient.displayName)).close.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${first.assetCode} – ${patient.displayName} – ברקת`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(first.assetCode);
+  await expect(page.locator('[data-chair-where]')).toContainText(`${patient.displayName}`);
+  await expect(page.locator('[data-chair-where]')).toContainText(`ברקת`);
 
-  await page.getByRole('button', { name: 'החלפת כיסא' }).click();
+  await page.locator('[data-chair-where] [data-chair-action="replace"]').click();
   const replace = flowDialog(page);
   // Two questions: numbered, with the next step named on the button.
   await expect(replace.locator('[data-flow-progress]')).toContainText('שלב 1 מתוך 2');
@@ -195,9 +198,13 @@ test('chair page: assign to a patient, then replace the chair (old one back to s
   const { close } = await expectDone(page, second.assetCode, patient.displayName, `${first.assetCode} חזר למחסן קומת כניסה.`);
   await close.click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${first.assetCode} – פנוי – מחסן קומת כניסה`, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(first.assetCode, { timeout: 15_000 });
+  await expect(page.locator('[data-chair-where]')).toContainText(`מחסן קומת כניסה`, { timeout: 15_000 });
+  await expect(page.locator('[data-chair-holder]')).toHaveCount(0);
   await page.goto(`/wheelchairs/${second.id}`);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${second.assetCode} – ${patient.displayName} – ברקת`, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(second.assetCode, { timeout: 15_000 });
+  await expect(page.locator('[data-chair-where]')).toContainText(`${patient.displayName}`, { timeout: 15_000 });
+  await expect(page.locator('[data-chair-where]')).toContainText(`ברקת`, { timeout: 15_000 });
 });
 
 test('management sees no assignment buttons and no permission hints', async ({ page }) => {
@@ -264,21 +271,37 @@ test('dialogs (computer): title and buttons stay in view; only the middle scroll
   expect(box!.height).toBeLessThanOrEqual(700);
 });
 
-test('phone: the chair page shows only title, model and size, location and the actions', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'phone', 'phone layout');
+test('the chair page (2026-12-22, computer and phone): "WC-…" + its state, "דגם · מידה", ⋮ for the rest, "איפה הכיסא" with the actions', async ({ page }, testInfo) => {
   const server = await api(page);
   const chair = await server.newChair();
   await loginViaApi(page, PHYSIO);
   await page.goto(`/wheelchairs/${chair.id}`);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${chair.assetCode} – פנוי`);
-  await expect(page.getByRole('heading', { name: 'מפרט' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'מיקום' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'שיוך למטופל/ת' })).toBeVisible();
-  for (const hidden of ['ברקוד', 'היסטוריית תנועות', 'היסטוריית שיוכים', 'פרטים נוספים']) {
-    await expect(page.getByRole('heading', { name: hidden })).toHaveCount(0);
-  }
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toContainText(chair.assetCode);
+  await expect(title).toContainText('זמין');
+  await expect(title).not.toContainText('–');
+  await expect(page.locator('[data-chair-subtitle]')).toHaveText(/^.+ · \d+X\d+$/);
+  // No "מפרט" card (the model and the size are under the title) and no dark "עריכה" – it is in ⋮.
+  await expect(page.getByRole('heading', { name: 'מפרט' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'עריכה' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /הוצאה משימוש/ })).toHaveCount(0);
+  const where = page.locator('[data-chair-where]');
+  await expect(where.getByRole('heading', { name: 'איפה הכיסא' })).toBeVisible();
+  await expect(where.locator('[data-chair-action="assign"]')).toHaveText('שיוך למטופל/ת');
+  await expect(where.locator('[data-chair-action="repair"]')).toHaveText('לתיקון');
+  await page.getByRole('button', { name: `פעולות נוספות עבור ${chair.assetCode}` }).click();
+  const menu = page.locator('[data-action-menu]');
+  await expect(menu.getByRole('button', { name: 'עריכה' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'הדפסת ברקוד' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'ברקוד הכיסא' })).toBeVisible();
+  // A physiotherapist cannot retire a chair: not shown at all.
+  await expect(menu.getByRole('button', { name: /הוצאה משימוש/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // The history opens with an arrow pointing down (it turns when open).
+  const history = page.locator('[data-chair-history-section]');
+  await expect(history.locator('summary svg')).toBeVisible();
+  await history.locator('summary').click();
+  await expect(history).toHaveAttribute('open', '');
+  testInfo.annotations.push({ type: 'device', description: testInfo.project.name });
 });
 
 test('place pages: a department card opens its patients (and the board on a computer); a storage room its chairs', async ({ page, isMobile }) => {

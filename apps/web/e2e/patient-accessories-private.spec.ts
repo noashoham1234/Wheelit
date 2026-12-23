@@ -54,9 +54,10 @@ test('a private chair is added with its owner, shows "פרטי", and has no retu
   await page.getByRole('radio', { name: new RegExp(owner.displayName) }).click();
   await page.getByRole('button', { name: 'שמירה' }).click();
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toContainText(owner.displayName);
+  await expect(page.locator('[data-chair-where]')).toContainText(owner.displayName);
   await expect(heading.locator('[data-private]')).toHaveText('פרטי');
-  await expect(page.getByRole('button', { name: /החזרה למחסן|החלפת כיסא/ })).toHaveCount(0);
+  // A private chair: only the repair button (no "החלפה", no "למחסן").
+  await expect(page.locator('[data-chair-where] [data-chair-action]')).toHaveText(['לתיקון']);
 });
 
 test('a private chair in repair: a temporary chair with its tag; "חזר מתיקון" offers to return it', async ({ page }, testInfo) => {

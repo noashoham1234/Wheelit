@@ -9,10 +9,10 @@ async function openChair(page: Page, code: string) {
 
 /** Changes after the physiotherapists' review (2026-12-07), part 2. */
 
-test('the chair page has "הדפסת ברקוד" (a button on a phone, in ⋮ on a computer); the print screen starts with that chair', async ({ page, isMobile }) => {
+test('the chair page has "הדפסת ברקוד" in ⋮ (computer and phone, 2026-12-22); the print screen starts with that chair', async ({ page }) => {
   await loginViaApi(page, ADMIN);
   await openChair(page, 'WC-7');
-  if (!isMobile) await openChairMenu(page);
+  await openChairMenu(page);
   await page.getByRole('button', { name: 'הדפסת ברקוד', exact: true }).click();
   await expect(page).toHaveURL(/\/labels\?chairs=/);
   await expect(page.getByRole('list', { name: 'הכיסאות שיודפסו' })).toContainText('WC-7');

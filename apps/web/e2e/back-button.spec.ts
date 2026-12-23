@@ -56,7 +56,7 @@ test('"חזרה" goes back to the page that was open before (filters of one page
   await page.goto('/wheelchairs');
   await page.getByLabel('חיפוש', { exact: true }).fill('WC-5');
   await expect(page).toHaveURL(/q=WC-5/);
-  const result = page.getByRole('link', { name: /^WC-5 – / }).filter({ visible: true }).first();
+  const result = page.locator('[data-chair-row="WC-5"] a');
   await result.click();
   await expect(h1(page)).toContainText('WC-5');
   await back(page).click();

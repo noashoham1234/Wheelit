@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ManagementDashboard, WheelchairFormValues, WheelchairQuery } from '@galgalook/shared';
 import { authedRequest } from '../auth/session.ts';
 import { api } from './index.ts';
@@ -28,6 +28,23 @@ export function useWheelchairList(query: WheelchairQuery) {
   return useQuery({
     queryKey: queryKeys.wheelchairList(query),
     queryFn: () => api.listWheelchairs(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many chairs "הצגת עוד" adds each time (the chair list, 2026-12-22). */
+export const CHAIRS_PER_LOAD = 20;
+
+/**
+ * The chair list with "הצגת עוד (N)" instead of pages (2026-12-22): page after page of the same query, kept together.
+ * Under ['wheelchairs'], so every change to chairs refreshes it.
+ */
+export function useWheelchairListMore(query: WheelchairQuery) {
+  return useInfiniteQuery({
+    queryKey: ['wheelchairs', 'more', query] as const,
+    queryFn: ({ pageParam }) => api.listWheelchairs({ ...query, page: pageParam, pageSize: CHAIRS_PER_LOAD }),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (all.reduce((n, p) => n + p.items.length, 0) < last.total ? all.length + 1 : undefined),
     placeholderData: keepPreviousData,
   });
 }

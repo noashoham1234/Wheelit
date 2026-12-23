@@ -40,7 +40,7 @@ test('a retired chair with a very long reason: no sideways scroll, nothing moves
   }
   // Every button of the header is inside the window.
   const width = await page.evaluate(() => document.documentElement.clientWidth);
-  for (const box of await page.locator('main').getByRole('link', { name: 'עריכה' }).all()) {
+  for (const box of await page.locator('[data-header-main] button').all()) {
     const b = (await box.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(width);

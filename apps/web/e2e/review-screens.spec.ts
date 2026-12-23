@@ -90,7 +90,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await shot('chair-page-assigned', true);
   // Any free chair (the other project may have just taken WC-3).
   await page.goto('/wheelchairs?status=available');
-  await page.locator('main a[href^="/wheelchairs/"]', { hasText: /WC-\d+ – פנוי/ }).first().click();
+  await page.locator('[data-chair-row]').filter({ has: page.getByText('זמין', { exact: true }) }).first().locator('a').click();
   await page.getByRole('button', { name: 'שיוך למטופל/ת' }).click();
   await expect(open(page).locator('[data-flow-patient]').first()).toBeVisible();
   await shot('assign-from-chair-pick-patient');
@@ -197,9 +197,9 @@ test('repairs', async ({ page }, testInfo) => {
   await loginViaApi(page, ADMIN);
   // A free chair of this project (desktop WC-3 area, phone further down the list).
   await page.goto('/wheelchairs?status=available');
-  await page.getByRole('link', { name: /WC-\d+ – פנוי/ }).filter({ visible: true }).nth(project === 'phone' ? 3 : 1).click();
+  await page.locator('[data-chair-row]').filter({ has: page.getByText('זמין', { exact: true }) }).nth(project === 'phone' ? 3 : 1).locator('a').click();
   // One click (2026-12-06): the message with "ביטול".
-  await page.getByRole('button', { name: 'שליחה לתיקון' }).click();
+  await page.locator('[data-chair-where] [data-chair-action="repair"]').click();
   await page.getByTestId('toasts').getByRole('button', { name: 'ביטול' }).waitFor();
   await shot('send-to-repair-message');
   await page.goto('/maintenance');

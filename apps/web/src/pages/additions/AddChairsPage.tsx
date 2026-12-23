@@ -20,8 +20,7 @@ import { PageHeader } from '../../components/PageHeader.tsx';
 import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
 import { focusFirstError } from '../../lib/focusError.ts';
 import { todayIsoDate } from '../../lib/format.ts';
-import { StorageChoice } from '../assignments/AssignmentFields.tsx';
-import { NewPrivateChairForm } from '../wheelchairs/WheelchairFormPage.tsx';
+import { StorageChips } from '../assignments/AssignmentFields.tsx';
 import { ChairImportDialog } from './ChairImportDialog.tsx';
 import { RequestChoice } from './RequestChoice.tsx';
 import { ReceiptFilledBanner, ReceiptKeptNote, ReceiptScanButton } from './ScanParts.tsx';
@@ -95,7 +94,6 @@ export function AddChairsPage() {
   const [note, setNote] = useState('');
   const [scan, setScan] = useState<{ suggestion: ReceiptSuggestion; file: string | null } | null>(null);
   const [errors, setErrors] = useState<Errors>({});
-  const [ownership, setOwnership] = useState<'institution' | 'private'>('institution');
   const [done, setDone] = useState<ChairAdditionView | null>(null);
 
   const clear = (k: string) => setErrors((e) => (e[k] ? { ...e, [k]: '' } : e));
@@ -228,35 +226,7 @@ export function AddChairsPage() {
         ) : null}
       </section>
 
-      {way === 'manual' && canEditChairs ? (
-        <fieldset className={`${cardClass} mb-4 p-4 sm:p-6`} data-addition-ownership>
-          <legend className="sr-only">של מי הכיסא</legend>
-          <p className="mb-2 font-medium text-navy-900">
-            של מי הכיסא <span className="text-red-700" aria-hidden="true">*</span>
-          </p>
-          <div className="flex flex-wrap gap-x-6">
-            {(
-              [
-                ['institution', 'של המוסד'],
-                ['private', 'פרטי (של מטופל/ת)'],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-navy-900">
-                <input type="radio" name="addition-ownership" className="size-5 accent-teal-700" checked={ownership === value} onChange={() => setOwnership(value)} />
-                {label}
-              </label>
-            ))}
-          </div>
-          <p className="mt-1 text-sm text-navy-600">
-            {ownership === 'private' ? 'כיסא פרטי נוסף אחד-אחד ומשויך מיד לבעלים שלו/ה.' : 'קודי הכיסאות ניתנים אוטומטית ומוצגים בסיכום.'}
-          </p>
-        </fieldset>
-      ) : null}
-      {way === 'manual' && ownership === 'private' ? (
-        catalogs.data ? (
-          <NewPrivateChairForm catalogs={catalogs.data} />
-        ) : null
-      ) : (
+      {/* A new chair is the institution's (2026-12-22): a private chair is added with the single-chair form (the link above). */}
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
@@ -379,8 +349,11 @@ export function AddChairsPage() {
           </button>
         </fieldset>
 
-        <StorageChoice
+        {/* Small choices in one row (2026-12-22), like the storage choice of a replacement. */}
+        <StorageChips
           legend="לאיזה מחסן?"
+          showLegend
+          required
           value={storageLocationId}
           onChange={(id) => {
             setStorage(id);
@@ -419,7 +392,7 @@ export function AddChairsPage() {
           </button>
         </div>
       </form>
-      )}
+
       {importing ? <ChairImportDialog onClose={() => setImporting(false)} /> : null}
     </>
   );

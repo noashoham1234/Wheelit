@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await loginViaApi(page);
 });
 
-test('app loads in Hebrew RTL and the main inventory flow works', async ({ page }, testInfo) => {
+test('app loads in Hebrew RTL and the main inventory flow works', async ({ page }) => {
   await page.goto('/');
 
   // Hebrew + RTL document
@@ -25,16 +25,15 @@ test('app loads in Hebrew RTL and the main inventory flow works', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'כיסאות גלגלים' })).toBeVisible();
   await page.getByLabel('חיפוש', { exact: true }).fill('WC-5');
   // The exact code is first once the new results are in (the old page stays on screen while loading).
-  const result = page.getByRole('link', { name: /^WC-5 – / }).filter({ visible: true }).first();
+  const result = page.locator('[data-chair-row="WC-5"] a');
   await expect(result).toBeVisible();
 
   // Detail page
   await result.click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('WC-5');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('WC-5 – ');
-  // Where the chair is: a heading on a phone, the first box on a computer (4R-f).
-  if (testInfo.project.name === 'phone') await expect(page.getByRole('heading', { name: 'מיקום', exact: true })).toBeVisible();
-  else await expect(page.locator('[data-chair-where]')).toBeVisible();
+  await expect(page.locator('[data-chair-subtitle]')).toBeVisible();
+  // Where the chair is: the card "איפה הכיסא" on every device (2026-12-22).
+  await expect(page.locator('[data-chair-where]')).toBeVisible();
   await expect(page.getByText('מיקום מדווח אחרון')).toHaveCount(0);
 
   // The page body never scrolls sideways (works at phone width too)
@@ -119,12 +118,13 @@ test('smart search, filter tags and multi-select for QR labels', async ({ page, 
     expected = 2;
   } else {
     await page.locator('[data-selection-mode]').click();
-    await page.getByRole('button', { name: 'בחירת כל הכיסאות בעמוד' }).click();
-    await expect(page.locator('[data-print-count]')).toHaveText('נבחרו 12 כיסאות');
+    await page.getByRole('button', { name: 'בחירת כל הכיסאות המוצגים' }).click();
+    // The rows shown (20 – "הצגת עוד" adds more, 2026-12-22).
+    await expect(page.locator('[data-print-count]')).toHaveText('נבחרו 20 כיסאות');
     const firstBox = page.getByRole('button', { name: /^בחירת WC-/ }).first();
     firstCode = (await firstBox.getAttribute('aria-label'))!.replace('בחירת ', '');
     await firstBox.click();
-    expected = 11;
+    expected = 19;
   }
   await expect(page.locator('[data-print-count]')).toHaveText(`נבחרו ${expected} כיסאות`);
   await page.locator('[data-print-bar]').getByRole('button', { name: 'הדפסת ברקוד' }).click();
@@ -139,7 +139,8 @@ test('smart search, filter tags and multi-select for QR labels', async ({ page, 
 
 test('chair titles and the size filter; a retired chair only by its code', async ({ page, isMobile }) => {
   await page.goto('/wheelchairs');
-  const titles = page.getByRole('link', { name: /WC-\d+ – / }).filter({ visible: true });
+  // Compact rows (2026-12-22): "WC-41 · model · size", under it where the chair is.
+  const titles = page.locator('[data-chair-row]');
   await expect(titles.first()).toBeVisible();
 
   // Optional details are not shown in the list.
@@ -169,13 +170,14 @@ test('chair titles and the size filter; a retired chair only by its code', async
   // No retired chairs in the list; a retired one is still found by its code (the demo retires WC-14, 28, 42).
   await expect(page.getByText('הוצא משימוש', { exact: true })).toHaveCount(0);
   await page.getByLabel('חיפוש', { exact: true }).fill('WC-14');
-  await expect(titles.first()).toContainText('WC-14 – הוצא משימוש');
+  await expect(titles.first()).toHaveAttribute('data-chair-row', 'WC-14');
+  await expect(titles.first().locator('[data-chair-tags]')).toContainText('הוצא משימוש');
   await page.getByLabel('חיפוש', { exact: true }).fill('הדגמה מטופל/ת 07');
   await expect(async () => {
     const texts = await titles.allInnerTexts();
     expect(texts.length).toBeGreaterThan(0);
     // Patient names are shown "שם משפחה שם פרטי": "הדגמה מטופל/ת 07".
-    for (const t of texts) expect(t).toMatch(/WC-\d+ – הדגמה מטופל\/ת 07 – /);
+    for (const t of texts) expect(t).toContain('הדגמה מטופל/ת 07');
   }).toPass();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -196,8 +198,8 @@ test('adding a chair requires model, size and storage room', async ({ page, isMo
 
   // Other tests add chairs in parallel, so the new chair's number is not fixed (43 or later).
   const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toContainText(/WC-(4[3-9]|[5-9]\d|\d{3,}) – פנוי – מחסן מבואה/);
-  // "פרטים נוספים" and the history are on the computer chair page only.
+  await expect(heading).toContainText(/WC-(4[3-9]|[5-9]\d|\d{3,})/);
+  await expect(page.locator('[data-chair-where]')).toContainText('מחסן מבואה');
   // Only entered details are shown, inside "פרטים נוספים" – a new chair has only its acquisition date (today by default, 2026-12-07).
   if (!isMobile) {
     await page.locator('[data-chair-details] summary').click();
@@ -220,7 +222,7 @@ test('retire is for the physio manager only, and never for an assigned chair', a
   test.skip(testInfo.project.name === 'phone', 'retiring is on the computer chair page only');
   // Default login (beforeEach) is the physio manager; WC-1 is assigned to a patient.
   await page.goto('/wheelchairs?q=WC-1');
-  await page.getByRole('link', { name: /WC-1 – / }).filter({ visible: true }).first().click();
+  await page.locator('[data-chair-row="WC-1"] a').click();
   await openChairMenu(page);
   const retire = page.getByRole('button', { name: /הוצאה משימוש/ });
   await expect(retire).toBeDisabled();

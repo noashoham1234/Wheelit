@@ -85,6 +85,76 @@ export function StorageChoice({
   );
 }
 
+/**
+ * The storage rooms as small choices in one row (2026-12-22): the replacement's "החזרה למחסן" / "שליחה לתיקון" and
+ * "לאיזה מחסן?" of "הוספת כיסאות". A radio group; the legend is visible or only for screen readers.
+ */
+export function StorageChips({
+  value,
+  onChange,
+  legend,
+  showLegend = false,
+  required = false,
+  error,
+  className = '',
+}: {
+  value: string | null;
+  onChange: (id: string) => void;
+  legend: string;
+  showLegend?: boolean;
+  required?: boolean;
+  error?: string | null;
+  className?: string;
+}) {
+  const catalogs = useCatalogs();
+  const rooms = (catalogs.data?.locations ?? []).filter((l) => l.type === 'storage' && l.active);
+  const errorId = useId();
+  return (
+    <fieldset className={className} data-invalid={error ? 'true' : undefined} aria-describedby={error ? errorId : undefined}>
+      <legend className={showLegend ? 'mb-2 font-medium text-navy-900' : 'sr-only'}>
+        {legend}
+        {required ? (
+          <span className="text-red-700" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        ) : null}
+      </legend>
+      <div role="radiogroup" aria-label={legend} className="flex flex-wrap gap-1.5" data-storage-chips>
+        {rooms.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            role="radio"
+            aria-checked={value === r.id}
+            onClick={() => onChange(r.id)}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-medium whitespace-nowrap max-sm:px-2.5 ${
+              value === r.id ? 'border-navy-900 bg-navy-900 text-white' : 'border-navy-200 bg-white text-navy-900 hover:bg-navy-50'
+            }`}
+          >
+            <PlaceDot color={r.color} className="size-3 max-sm:hidden" />
+            {/* A phone: without the repeated word "מחסן" (the question says it), so the three fit in one row; the full name
+                stays for screen readers. */}
+            {r.name.startsWith('מחסן ') ? (
+              <span>
+                <span className="max-sm:sr-only">מחסן </span>
+                {r.name.slice(5)}
+              </span>
+            ) : (
+              r.name
+            )}
+          </button>
+        ))}
+      </div>
+      {error ? (
+        <p id={errorId} className="mt-1 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
 /** "מה מצב הכיסא?" – fine (→ available) or needs repair (→ in repair, in that storage room). */
 export function ConditionChoice({ value, onChange, error }: { value: Condition | null; onChange: (c: Condition) => void; error?: string | null }) {
   return (

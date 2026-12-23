@@ -14,6 +14,7 @@ import { ReturnDialog, TemporaryChairDialog } from '../assignments/AssignmentDia
 import { AssignFlow } from '../assignments/flow/AssignFlow.tsx';
 import { flowPatientOf } from '../assignments/flow/flowLogic.ts';
 import { TemporaryTag } from '../assignments/TemporaryTag.tsx';
+import { ChairButton, ChairButtonGroup } from '../assignments/ChairButtons.tsx';
 import { WaitingTag } from '../assignments/WaitingTag.tsx';
 import { useBackFromRepair } from '../repairs/useBackFromRepair.tsx';
 import { useSendToRepair } from '../repairs/useSendToRepair.ts';
@@ -190,24 +191,6 @@ export function TemporaryLine({ p, link = false, onReturn }: { p: PatientListIte
   );
 }
 
-function ChairButton({ icon, label, onClick, testId }: { icon: ReactNode; label: string; onClick: () => void; testId: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-chair-action={testId}
-      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-white px-1 text-sm font-semibold whitespace-nowrap text-navy-900 hover:bg-navy-50"
-    >
-      <span aria-hidden="true" className="text-teal-800">
-        {icon}
-      </span>
-      {label}
-    </button>
-  );
-}
-
-const GRID_COLS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'] as const;
-
 /**
  * "הכיסא" in the patient window and on the patient page (2026-12-22): the chair line and, under it, what can be done
  * with the chair – an institution chair: "החלפה" (the full replacement with "מה עם הכיסא הקודם?") · "למחסן" ·
@@ -261,11 +244,7 @@ export function ChairArea({ p, open, close }: { p: PatientListItem; open: Open; 
       ) : (
         <ChairBand p={p} />
       )}
-      {buttons.length ? (
-        <div role="group" aria-label={`פעולות על הכיסא ${chair!.assetCode}`} className={`grid gap-2 ${GRID_COLS[buttons.length]}`}>
-          {buttons}
-        </div>
-      ) : null}
+      {chair ? <ChairButtonGroup assetCode={chair.assetCode}>{buttons}</ChairButtonGroup> : null}
       {temp ? (
         <TemporaryLine
           p={p}

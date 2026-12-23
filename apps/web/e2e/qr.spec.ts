@@ -47,7 +47,7 @@ test('computer: no "סריקת ברקוד" anywhere; its address goes to the cha
   await expect(page).toHaveURL(/\/wheelchairs$/);
   await expect(page.locator('video')).toHaveCount(0);
   await page.getByLabel('חיפוש', { exact: true }).fill('WC-7');
-  await expect(page.getByRole('link', { name: /WC-7 – / }).first()).toBeVisible();
+  await expect(page.locator('[data-chair-row="WC-7"]')).toBeVisible();
 });
 
 test('phone: without camera permission a Hebrew explanation, and the chair code can be typed', async ({ page }, testInfo) => {
@@ -89,7 +89,8 @@ test('the physio manager replaces a QR code; the old label stops working', async
   await loginViaApi(page, ADMIN);
   await openChair(page, code);
   await openChairMenu(page);
-  await page.getByRole('button', { name: 'ברקוד הכיסא', exact: true }).click();
+  // The physio manager's item says what it is for (2026-12-22).
+  await page.locator('[data-action-menu]').getByRole('button', { name: 'החלפת ברקוד', exact: true }).click();
   const qr = page.getByRole('img', { name: `ברקוד של הכיסא ${code}` });
   const oldLink = await qr.getAttribute('data-qr-value');
   expect(oldLink).toBeTruthy();

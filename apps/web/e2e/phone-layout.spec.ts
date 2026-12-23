@@ -80,18 +80,20 @@ test('computer-only screens opened on a phone go to "מחלקות" with a short 
   }
 });
 
-test('phone: "בחירה" for printing (no checkboxes), no size filter; no print button on the chair page', async ({ page }) => {
+test('phone: "הדפסת ברקודים" for choosing (no checkboxes), no size filter; printing a barcode from the chair page\'s ⋮', async ({ page }) => {
   await loginViaApi(page, ADMIN);
   await page.goto('/wheelchairs?q=WC-1');
   await expect(page.getByRole('link', { name: /WC-1/ }).first()).toBeVisible();
   // 2026-12-09: no checkboxes – a long press or the short "בחירה" button (screen readers); only "זמין / משויך" (no sizes).
   await expect(page.getByRole('checkbox', { name: 'בחירת WC-1', exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-selection-mode]')).toHaveText('בחירה');
+  await expect(page.locator('[data-selection-mode]')).toHaveText('הדפסת ברקודים');
   await expect(page.getByRole('group', { name: 'מידה' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'סטטוס' })).toBeVisible();
   await page.getByRole('link', { name: /WC-1/ }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('WC-1');
-  await expect(page.getByRole('link', { name: 'הדפסת ברקוד' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^פעולות נוספות עבור WC-/ }).click();
+  await expect(page.locator('[data-action-menu]').getByRole('button', { name: 'הדפסת ברקוד' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await openPatient(page, 'הדגמה מטופל/ת 01');
   // "One door": the actions are a list on the patient page (no ⋮).
   await expect(page.locator('[data-patient-actions]').getByRole('button', { name: 'עריכת פרטים' })).toBeVisible();

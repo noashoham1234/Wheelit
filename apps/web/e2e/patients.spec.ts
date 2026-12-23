@@ -83,7 +83,8 @@ test('moving a patient to another department moves their chair', async ({ page, 
   await expect(page.locator('[data-back-button]')).toBeVisible();
 
   await chairLink.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('– ענבר');
+  // The chair page (2026-12-22): where the chair is, in the card "איפה הכיסא".
+  await expect(page.locator('[data-chair-where]')).toContainText('ענבר');
   await expect(page.getByText('מחלקת ענבר', { exact: true }).first()).toBeVisible();
   // The movement history is on the computer chair page only.
   if (!isMobile) {
@@ -97,7 +98,7 @@ test('the chair list finds a chair by the patient name', async ({ page }) => {
   await loginViaApi(page, PHYSIO);
   await page.goto('/wheelchairs');
   await page.getByLabel('חיפוש', { exact: true }).fill('מטופל/ת 01');
-  await expect(page.getByRole('link', { name: /WC-\d+ – הדגמה מטופל\/ת 01/ }).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('[data-chair-row]').filter({ hasText: 'הדגמה מטופל/ת 01' })).toHaveCount(1);
 });
 
 test('"מחלקות" (2026-12-22): compact rows – color stripe, counts, "X בלי כיסא"; no ⋮; editing and deactivating on the place page; adding a storage room', async ({ page }, testInfo) => {

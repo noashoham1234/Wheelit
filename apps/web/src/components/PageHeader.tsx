@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Plus } from 'lucide-react';
+import { Accessibility, Plus } from 'lucide-react';
 import { buttonClass } from './ui.ts';
 
 /**
@@ -42,10 +42,20 @@ export function PageHeader({
  * A page's main "add" button: the full text from `sm`, "+ הוספה" on a narrow phone – the full
  * text stays the accessible name (screen readers, tests).
  */
-export function HeaderAction({ label, onClick, to }: { label: string; onClick?: () => void; to?: string }) {
+/** A wheelchair with a small + ("הוספת כיסאות", 2026-12-22) – says what the button adds. */
+export function AddChairIcon({ className = 'size-5' }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={`relative inline-flex shrink-0 ${className}`}>
+      <Accessibility className="size-full" />
+      <Plus className="absolute -end-1.5 -top-1.5 size-3 rounded-full bg-navy-900" strokeWidth={3.5} />
+    </span>
+  );
+}
+
+export function HeaderAction({ label, onClick, to, icon }: { label: string; onClick?: () => void; to?: string; icon?: ReactNode }) {
   const content = (
     <>
-      <Plus aria-hidden="true" className="size-5" />
+      {icon ?? <Plus aria-hidden="true" className="size-5" />}
       <span className="sm:hidden" aria-hidden="true">
         הוספה
       </span>

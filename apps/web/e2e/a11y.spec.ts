@@ -309,7 +309,7 @@ test('"one door" (2026-12-09): no WCAG 2.0 AA violations in the patient window, 
 
   // Chair first (the chair page of a free chair): "למי לשייך את [קוד]?".
   await page.goto('/wheelchairs?status=available');
-  await page.locator('main a[href^="/wheelchairs/"]', { hasText: /WC-\d+ – פנוי/ }).first().click();
+  await page.locator('[data-chair-row]').filter({ has: page.getByText('זמין', { exact: true }) }).first().locator('a').click();
   await page.getByRole('button', { name: 'שיוך למטופל/ת' }).click();
   await expect(page.locator('[data-flow-chair-summary]')).toBeVisible();
   await expect(page.locator('[data-flow-patient]').first()).toBeVisible();
