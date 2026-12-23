@@ -19,13 +19,14 @@ export const REPORT_LABELS: Record<ReportKind, string> = {
   physio_requests: 'פניות לפיזיותרפיה',
 };
 
+/** One short sentence under the report choice (screens group 6, 2026-12-23). */
 export const REPORT_DESCRIPTIONS: Record<ReportKind, string> = {
-  purchases: 'כיסאות שתאריך הרכישה שלהם בתקופה, לפי דגם ומידה',
-  retired: 'כיסאות שהוצאו משימוש בתקופה, עם הסיבה',
-  inventory: 'כיסאות המוסד בסוף התקופה לפי מצב ומקום (בלי כיסאות פרטיים)',
-  private: 'כיסאות פרטיים של מטופלים בסוף התקופה',
-  requests: 'בקשות שנפתחו, התקבלו ובוטלו בתקופה, ומה פתוח בסופה',
-  physio_requests: 'כמה פניות טופלו בתקופה וזמן הטיפול הממוצע, לפי מחלקה ולפי מי פנה',
+  purchases: 'כיסאות שנקנו בתקופה, לפי דגם ומידה.',
+  retired: 'כיסאות שהוצאו משימוש בתקופה, עם הסיבה.',
+  inventory: 'לפי מצב ומקום, בלי כיסאות פרטיים.',
+  private: 'כיסאות פרטיים של מטופלים בסוף התקופה.',
+  requests: 'בקשות שנפתחו, התקבלו ובוטלו, ומה עוד פתוח.',
+  physio_requests: 'פניות שטופלו וזמן הטיפול, לפי מחלקה ומי פנה.',
 };
 
 export const REPORT_PERIODS = ['q1', 'q2', 'q3', 'q4', 'h1', 'h2', 'year'] as const;

@@ -26,8 +26,9 @@ test('"ברקודים לכיסאות": each row shows the code, the patient (whe
   await page.getByLabel('חיפוש כיסא').fill('הדגמה');
   const rows = page.locator('[data-label-chair]');
   await expect(rows.first()).toBeVisible();
-  // Some demo chair is assigned: its row has "WC-n – patient".
-  await expect(rows.filter({ hasText: /^WC-\d+ – הדגמה/ }).first()).toBeVisible();
+  // Some demo chair is assigned: line 1 "WC-n · model · size", line 2 "patient · department" (group 6, 2026-12-23).
+  await expect(rows.first().locator('[data-chair-line]')).toHaveText(/^WC-\d+ · /);
+  await expect(rows.locator('[data-chair-place]').filter({ hasText: /^הדגמה/ }).first()).toBeVisible();
 });
 
 test('size 60X45 exists, and "שולחנית" replaced "מגש"', async ({ page, isMobile }) => {

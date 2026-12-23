@@ -20,6 +20,7 @@ import { SelectedMark, SelectionModeButton } from '../../components/Selection.ts
 import { chairsChosenLabel, selectedFrame } from '../../lib/selection.ts';
 import { useLongPress } from '../../lib/useLongPress.ts';
 import { SCREENS } from '../../app/screens.ts';
+import { chairWhereText } from '../../lib/chairWhere.ts';
 
 // ---------- Selection (for printing QR labels) ----------
 
@@ -72,13 +73,6 @@ function rowStatuses(item: WheelchairListItem): WheelchairStatus[] {
   return item.status === 'in_repair' && item.patient ? ['assigned', 'in_repair'] : [item.status];
 }
 
-/** Where the chair is: the storage room, or "[patient] · [department]" (2026-12-22). */
-function whereText(item: WheelchairListItem): string {
-  if (item.patient) return `${item.patient.displayName} · ${item.patient.departmentName}`;
-  if (item.location) return item.location.name;
-  return 'אין מיקום';
-}
-
 /**
  * One compact row on every device (2026-12-22, like the rest of the app): line 1 "WC-41 · ריקליינר · 45X40" (the code
  * bold), line 2 small and grey – where the chair is; the state as a tag at the end. Optional details (manufacturer, age,
@@ -111,7 +105,7 @@ function ResultRow({
           <span className="ltr-nums whitespace-nowrap">{item.seatSizeLabel}</span>
         </span>
         <span className="block text-sm text-navy-600" data-chair-place>
-          {whereText(item)}
+          {chairWhereText(item)}
         </span>
       </span>
       <span className="flex shrink-0 flex-wrap items-center justify-end gap-1" data-chair-tags>

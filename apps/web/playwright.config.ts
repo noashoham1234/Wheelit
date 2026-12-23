@@ -33,7 +33,7 @@ export default defineConfig({
     // (2026-12-22) and the department page / patient window (2026-12-22) only – the other specs use
     // Chrome-only tools (fake camera, print checks). Needs `npx playwright install webkit` once.
     // No camera here: WebKit does not know Chrome's fake-camera flags or the "camera" permission.
-    { name: 'iphone', use: { ...devices['iPhone 13'], permissions: [], launchOptions: { args: [] } }, testMatch: /(print-pages|iphone-forms|swipe|department-window|chairs-screens|group5-screens)\.spec\.ts/ },
+    { name: 'iphone', use: { ...devices['iPhone 13'], permissions: [], launchOptions: { args: [] } }, testMatch: /(print-pages|iphone-forms|swipe|department-window|chairs-screens|group5-screens|group6-screens)\.spec\.ts/ },
   ],
   webServer: [
     {

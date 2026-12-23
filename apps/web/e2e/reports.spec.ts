@@ -45,7 +45,7 @@ test('a physiotherapist opens "דוחות" from the menu: purchases of a past qu
 
   await choose(page, 'דוח', 'רכישות', { exact: true });
   // The line under the list explains the chosen report.
-  await expect(page.getByText('כיסאות שתאריך הרכישה שלהם בתקופה, לפי דגם ומידה')).toBeVisible();
+  await expect(page.getByText('כיסאות שנקנו בתקופה, לפי דגם ומידה.')).toBeVisible();
   await page.getByLabel('שנה', { exact: true }).selectOption('2021');
   await choose(page, 'תקופה', 'רבעון 2 (אפריל–יוני)', { exact: true });
   await expect(page).toHaveURL(/kind=purchases/);
@@ -101,7 +101,7 @@ test('6b: "הורדה לאקסל" downloads the report; "הדפסה" prints only
   await expect(page.locator('main [data-report-table="לפי דגם ומידה"]').first()).toBeVisible();
 
   // Excel: the file name names the report and the period; the sheet is right-to-left and has the tables.
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'הורדה לאקסל' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^אקסל/ }).click()]);
   expect(download.suggestedFilename()).toBe('כל כיסאות המוסד בסוף התקופה – שנה שלמה 2026.xlsx');
   const zip = unzipSync(new Uint8Array(readFileSync((await download.path())!)));
   const xml = strFromU8(zip['xl/worksheets/sheet1.xml']!) + strFromU8(zip['xl/sharedStrings.xml'] ?? new Uint8Array());
@@ -147,7 +147,7 @@ test('6b: "הורדה לאקסל" downloads the report; "הדפסה" prints only
   await expect(page).toHaveURL(/\/reports\?/);
 });
 
-test('user 2026-12-09: "תצוגה מקדימה", three buttons of one size under it; "שמירה כ-PDF" downloads a PDF; both logos in the header', async ({ page, isMobile }) => {
+test('user 2026-12-09 + group 6: "תצוגה מקדימה", the choices in one row with three small buttons at the end; "PDF" downloads a PDF; both logos in the header', async ({ page, isMobile }) => {
   test.skip(isMobile, 'computers only');
   await loginViaApi(page, BOARD);
   await page.goto('/reports?kind=requests&year=2026&period=year');
@@ -180,21 +180,56 @@ test('user 2026-12-09: "תצוגה מקדימה", three buttons of one size unde
     expect(Math.abs(box.x + box.width / 2 - (header.x + header.width / 2)), part).toBeLessThan(2);
   }
 
-  // Three buttons of one size, in one row, above "תצוגה מקדימה" (2026-12-09).
+  // Screens group 6 (2026-12-23): the choices in one row; three small equal dark buttons in one row at the END of the
+  // choice card (the left side), above "תצוגה מקדימה"; the hints are one short line.
+  const choice = (await page.locator('[data-report-choice]').boundingBox())!;
+  const fields = await Promise.all(['דוח', 'שנה', 'תקופה', 'מחלקה'].map((l) => page.getByLabel(l, { exact: true }).boundingBox()));
+  for (const box of fields) expect(Math.abs(box!.y - fields[0]!.y)).toBeLessThan(1);
+  expect(fields[0]!.width).toBeGreaterThan(fields[1]!.width * 1.5);
   const actions = page.locator('[data-report-actions] button');
-  await expect(actions).toHaveText(['הורדה לאקסל', 'הדפסה', 'שמירה כ-PDF']);
+  await expect(actions).toHaveText(['אקסל', 'הדפסה', 'PDF']);
   const boxes = await Promise.all((await actions.all()).map((b) => b.boundingBox()));
   const heading = (await page.getByRole('heading', { level: 2, name: 'תצוגה מקדימה' }).boundingBox())!;
-  const choice = (await page.locator('[data-report-choice]').boundingBox())!;
   for (const box of boxes) {
+    expect(box!.y + box!.height).toBeLessThanOrEqual(choice.y + choice.height);
     expect(box!.y + box!.height).toBeLessThanOrEqual(heading.y);
-    expect(box!.y).toBeGreaterThanOrEqual(choice.y + choice.height);
     expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(1);
     expect(Math.abs(box!.width - boxes[0]!.width)).toBeLessThan(1);
     expect(Math.abs(box!.height - boxes[0]!.height)).toBeLessThan(1);
+    expect(box!.height).toBeLessThanOrEqual(46);
+    expect(box!.width).toBeLessThan(200);
+  }
+  // Every choice of every select fits (the longest one, the arrow included).
+  for (const l of ['דוח', 'שנה', 'תקופה', 'מחלקה']) {
+    const fits = await page.getByLabel(l, { exact: true }).evaluate((el: HTMLSelectElement) => {
+      const c = document.createElement('canvas').getContext('2d')!;
+      const st = getComputedStyle(el);
+      c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      return Math.max(...Array.from(el.options, (o) => c.measureText(o.text).width)) + 44 <= el.clientWidth;
+    });
+    expect(fits, l).toBe(true);
+  }
+  // On the same row as "כולל שמות מטופלים".
+  const names = (await page.locator('[data-report-names]').boundingBox())!;
+  expect(boxes[0]!.y).toBeLessThan(names.y + names.height);
+  expect(boxes[0]!.y + boxes[0]!.height).toBeGreaterThan(names.y);
+  // At the end of the row (left in RTL).
+  expect(boxes[2]!.x).toBeLessThan(choice.x + choice.width / 3);
+  for (const b of await actions.all()) {
+    expect(await b.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    expect(await b.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  // One short line each.
+  const kindHint = page.locator('[data-report-kind-hint]');
+  await expect(kindHint).toHaveText('בקשות שנפתחו, התקבלו ובוטלו, ומה עוד פתוח.');
+  await expect(page.getByLabel('דוח', { exact: true })).toHaveAttribute('aria-describedby', /report-kind-hint/);
+  for (const hint of [kindHint, page.locator('[data-report-names-hint]')]) {
+    const box = (await hint.boundingBox())!;
+    const line = Number.parseFloat(await hint.evaluate((el) => getComputedStyle(el).lineHeight));
+    expect(box.height, await hint.textContent() ?? "").toBeLessThan(line * 1.5);
   }
 
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'שמירה כ-PDF' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^PDF/ }).click()]);
   expect(download.suggestedFilename()).toBe('בקשות לכיסאות – שנה שלמה 2026.pdf');
   const pdf = readFileSync((await download.path())!).toString('latin1');
   expect(pdf.startsWith('%PDF-')).toBe(true);
@@ -221,7 +256,7 @@ test('user 2026-12-09: "כולל שמות מטופלים" adds a "מטופל/ת"
   await expect(list).toContainText('לא משויך');
   await expect(page.locator('[data-report-print] [data-report-names-warning]')).toHaveCount(1);
 
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'הורדה לאקסל' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^אקסל/ }).click()]);
   const zip = unzipSync(new Uint8Array(readFileSync((await download.path())!)));
   const xml = strFromU8(zip['xl/worksheets/sheet1.xml']!) + strFromU8(zip['xl/sharedStrings.xml'] ?? new Uint8Array());
   for (const text of ['מכיל פרטים מזהים – לשימוש פנימי בלבד', 'מטופל/ת', 'הדגמה מטופל/ת']) expect(xml, text).toContain(text);

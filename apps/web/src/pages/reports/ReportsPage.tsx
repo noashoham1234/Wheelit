@@ -67,8 +67,8 @@ function useReportChoice(): [ReportChoice, (patch: Partial<ReportChoice>) => voi
 /**
  * "דוחות" (Phase 6a, computers only, all three roles): choose the report (a list with a line that
  * explains it), the year, the period (quarter / half / year of the calendar year), optionally a
- * department and "כולל שמות מטופלים"; then a row of three buttons of one size – "הורדה לאקסל", "הדפסה", "שמירה כ-PDF" –
- * and under it "תצוגה מקדימה" (user, 2026-12-09). Every file / print is audited on the
+ * department and "כולל שמות מטופלים" – the choices in one row (screens group 6, 2026-12-23), at the end of the card three
+ * small equal buttons "אקסל", "הדפסה", "PDF" – and under it "תצוגה מקדימה". Every file / print is audited on the
  * server; without "כולל שמות מטופלים" nothing in a report identifies a patient.
  */
 export function ReportsPage() {
@@ -102,16 +102,18 @@ export function ReportsPage() {
     void recordReportPrinted(choice).catch(() => undefined);
     fileOutput.printPage();
   };
-  const actionClass = buttonClass('primary', 'w-full justify-center');
+  const actionClass = buttonClass('primary', 'min-h-10! w-full gap-1.5! px-3! text-sm! whitespace-nowrap');
 
   return (
     <>
       <PageHeader title={SCREENS.reports.label} />
-      <section className={`${cardClass} mb-6 space-y-5 p-4 sm:p-6`} aria-label="בחירת דוח" data-report-choice>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
-          <Field label="דוח" hint={REPORT_DESCRIPTIONS[choice.kind]}>
+      <section className={`${cardClass} mb-6 space-y-4 p-4 sm:p-5`} aria-label="בחירת דוח" data-report-choice>
+        {/* One row on a computer: year, period and department as wide as their longest choice, the report takes the rest
+            (the widest). A narrower window (1024): the report on its own row, the other three under it – nothing is cut. */}
+        <div className="grid gap-3 md:grid-cols-[auto_auto_minmax(0,1fr)] md:[&>*:first-child]:col-span-3 xl:grid-cols-[minmax(0,1fr)_auto_auto_auto] xl:[&>*:first-child]:col-span-1">
+          <Field label="דוח">
             {(props) => (
-              <select {...props} className={inputClass} value={choice.kind} onChange={(e) => update({ kind: e.target.value as ReportKind })} data-report-kind>
+              <select {...props} aria-describedby="report-kind-hint" className={inputClass} value={choice.kind} onChange={(e) => update({ kind: e.target.value as ReportKind })} data-report-kind>
                 {REPORT_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {REPORT_LABELS[kind]}
@@ -155,41 +157,48 @@ export function ReportsPage() {
             )}
           </Field>
         </div>
-        {canNames ? (
-        <div>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 font-medium text-navy-900">
-            <input
-              type="checkbox"
-              className="size-5 accent-teal-700"
-              checked={choice.includeNames}
-              onChange={(e) => update({ includeNames: e.target.checked })}
-              aria-describedby="report-names-hint"
-              data-report-names
-            />
-            כולל שמות מטופלים
-          </label>
-          <p id="report-names-hint" className="text-sm text-navy-600">
-            רשימות הכיסאות יכללו את שם המטופל/ת שהכיסא משויך אליו/ה בסוף התקופה. דוח כזה מיועד לשימוש פנימי בלבד, וההפקה שלו נרשמת ביומן.
-          </p>
+        {/* One short sentence about the chosen report, under the whole row. */}
+        <p id="report-kind-hint" className="-mt-2 text-sm text-navy-600" data-report-kind-hint>
+          {REPORT_DESCRIPTIONS[choice.kind]}
+        </p>
+        {/* One row (screens group 6, 2026-12-23): "כולל שמות מטופלים" with one short line, and the three export buttons –
+            equal, small, dark – at its end. A phone: the buttons in one row under the checkbox. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-navy-100 pt-4" data-report-bottom>
+          {canNames ? (
+            <div className="flex min-w-0 flex-col">
+            <label className="inline-flex min-h-9 cursor-pointer items-center gap-3 font-medium text-navy-900">
+              <input
+                type="checkbox"
+                className="size-5 accent-teal-700"
+                checked={choice.includeNames}
+                onChange={(e) => update({ includeNames: e.target.checked })}
+                aria-describedby="report-names-hint"
+                data-report-names
+              />
+              כולל שמות מטופלים
+            </label>
+            <span id="report-names-hint" className="ps-8 text-sm text-navy-600" data-report-names-hint>
+              לשימוש פנימי בלבד; ההפקה נרשמת ביומן
+            </span>
+            </div>
+          ) : null}
+          <div className="grid w-full grid-cols-3 gap-2 sm:ms-auto sm:w-auto sm:grid-cols-[repeat(3,7rem)]" data-report-actions>
+            <button type="button" className={actionClass} disabled={!ready || busy !== null} onClick={() => void download('xlsx')} aria-label="אקסל – הורדת קובץ">
+              <FileSpreadsheet aria-hidden="true" className="size-4" />
+              {busy === 'xlsx' ? 'מכינים…' : 'אקסל'}
+            </button>
+            <button type="button" className={actionClass} disabled={!ready} onClick={print}>
+              <Printer aria-hidden="true" className="size-4" />
+              הדפסה
+            </button>
+            <button type="button" className={actionClass} disabled={!ready || busy !== null} onClick={() => void download('pdf')} aria-label="PDF – שמירת קובץ">
+              <FileDown aria-hidden="true" className="size-4" />
+              {busy === 'pdf' ? 'מכינים…' : 'PDF'}
+            </button>
+          </div>
         </div>
-        ) : null}
       </section>
 
-      {/* Above the preview, one row of three equal buttons (user, 2026-12-09). */}
-      <div className="mb-6 grid grid-cols-3 gap-3" data-report-actions>
-        <button type="button" className={actionClass} disabled={!ready || busy !== null} onClick={() => void download('xlsx')}>
-          <FileSpreadsheet aria-hidden="true" className="size-5" />
-          {busy === 'xlsx' ? 'מכינים את הקובץ…' : 'הורדה לאקסל'}
-        </button>
-        <button type="button" className={actionClass} disabled={!ready} onClick={print}>
-          <Printer aria-hidden="true" className="size-5" />
-          הדפסה
-        </button>
-        <button type="button" className={actionClass} disabled={!ready || busy !== null} onClick={() => void download('pdf')}>
-          <FileDown aria-hidden="true" className="size-5" />
-          {busy === 'pdf' ? 'מכינים את הקובץ…' : 'שמירה כ-PDF'}
-        </button>
-      </div>
       <h2 className="mb-3 text-xl font-bold text-navy-950" id="report-preview-title">
         תצוגה מקדימה
       </h2>
