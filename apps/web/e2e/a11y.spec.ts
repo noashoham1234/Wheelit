@@ -92,9 +92,9 @@ test('no WCAG 2.0 AA violations on any screen of the app (physio manager – see
     ['הוספת כיסא', '/wheelchairs/new'],
     ['עריכת כיסא', `/wheelchairs/${chairId}/edit`],
     ['הוספת כיסאות', '/wheelchairs/add'],
-    ['הדפסת מדבקות', '/labels'],
+    ['הדפסה', '/labels'],
     ['ברקודים', `/labels?chairs=${chairId}`],
-    ['מדבקות שם', `/labels?patients=${patientId}`],
+    ['כרטיסי שם', `/labels?patients=${patientId}`],
     ['בקשות לכיסאות', '/requests'],
     ['ציוד נלווה', '/admin/accessories'],
     ['תחזוקה', '/maintenance'],
@@ -270,7 +270,7 @@ test('"one door" (2026-12-09): no WCAG 2.0 AA violations in the patient window, 
   await scan(page, 'חלון המטופל/ת', found);
   await cancel();
 
-  // A replacement: step 1 (the chairs), step 2 (the old chair), the review. Nothing is saved.
+  // A replacement: step 1 (the chairs), step 2 (the old chair + "מה יקרה:"). Nothing is saved.
   const withChair = page.locator('[data-patient-card]').filter({ has: page.locator('[data-chair-band="chair"][data-chair-state="ready"]') }).first();
   if (await withChair.count()) {
     await withChair.locator('[data-patient-open]').click();
@@ -282,10 +282,10 @@ test('"one door" (2026-12-09): no WCAG 2.0 AA violations in the patient window, 
     await flow.locator('[data-flow-next]').click();
     await flow.locator('[data-flow-choice="storage"]').click();
     await scan(page, 'שיוך – מה עם הכיסא הקודם', found);
-    await flow.getByRole('radio').first().check();
-    await flow.locator('[data-flow-next]').click();
-    await expect(flow.locator('[data-flow-review]')).toBeVisible();
-    await scan(page, 'שיוך – לבדוק לפני ששומרים', found);
+    // 2026-12-22: the storage rooms right under the choice, then "מה יקרה:" and "שמירה" (no review for one patient).
+    await flow.locator('[data-storage-chips]').getByRole('radio').first().click();
+    await expect(flow.locator('[data-flow-summary]')).toBeVisible();
+    await scan(page, 'החלפה – מה יקרה', found);
     await cancel();
   }
 
@@ -432,9 +432,9 @@ test('review 2026-12-09: at phone width every dialog stays inside the screen (a 
   await closeAll();
 
   await page.goto('/labels');
-  await page.getByRole('button', { name: /^מדבקות שם/ }).click();
+  await page.getByRole('button', { name: /^כרטיסי שם/ }).click();
   await page.locator('[data-manual-start]').click();
-  await inside('מדבקה ידנית');
+  await inside('כרטיס ידני');
   await closeAll();
 });
 

@@ -9,7 +9,7 @@ import { LabelsStart } from './LabelsStart.tsx';
 import { SCREENS } from '../../app/screens.ts';
 
 /**
- * "הדפסת מדבקות". The address holds the choice, so it survives a refresh:
+ * "הדפסה". The address holds the choice, so it survives a refresh:
  * ?chairs=<id>,<id>…&template=a4-6 (QR labels) or ?patients=<id>,<id>… (name labels).
  */
 export function LabelsPage() {
@@ -37,7 +37,7 @@ export function LabelsPage() {
       { replace: true },
     );
 
-  // Nothing chosen yet: "מדבקות שם" or "ברקודים לכיסאות" (4R-f – also on phones).
+  // Nothing chosen yet: "כרטיסי שם" or "ברקודים לכיסאות" (4R-f – also on phones).
   if (patientIds.length === 0 && ids.length === 0 && !manualMode && manual.length === 0) {
     return (
       <>

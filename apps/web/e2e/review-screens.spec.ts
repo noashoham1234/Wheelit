@@ -74,7 +74,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await open(page).locator('[data-flow-next]').click();
   await shot('replace-review');
   await open(page).getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.getByTestId('toasts')).toContainText('להעביר את מדבקת השם.');
+  await expect(page.getByTestId('toasts')).toContainText('להעביר את כרטיס השם.');
   await shot('replace-done-toast');
   await page.locator('[data-chair-action="return"]').first().click();
   await open(page).getByRole('button', { name: 'החזרה', exact: true }).click();
@@ -83,7 +83,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await open(page).getByRole('radio', { name: 'צריך תיקון' }).check();
   await shot('return-filled');
   await open(page).getByRole('button', { name: 'החזרה', exact: true }).click();
-  await expect(page.getByTestId('toasts')).toContainText('להסיר את מדבקת השם.');
+  await expect(page.getByTestId('toasts')).toContainText('להוריד את כרטיס השם.');
   await shot('return-done-toast');
   await shot('patient-page-history', true);
 

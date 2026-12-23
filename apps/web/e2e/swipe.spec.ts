@@ -123,7 +123,7 @@ test('patient card on a phone: swipe left = the name label – 1:1, only on rele
   await f.to(-60);
   expect(Math.abs((await shift(row)) + 60)).toBeLessThanOrEqual(2);
   await expect(hint).toHaveAttribute('data-swipe-armed', 'false');
-  await expect(label).toHaveText('מדבקת שם');
+  await expect(label).toHaveText('כרטיס שם');
   await f.to(-(THRESHOLD + 20));
   expect(Math.abs((await shift(row)) + THRESHOLD + 20)).toBeLessThanOrEqual(2);
   await expect(hint).toHaveAttribute('data-swipe-armed', 'true');
@@ -145,7 +145,7 @@ test('patient card on a phone: swipe left = the name label – 1:1, only on rele
   // Changed my mind: back below the threshold, still holding – the hint says so – then let go.
   await f.to(-40);
   await expect(hint).toHaveAttribute('data-swipe-armed', 'false');
-  await expect(label).toHaveText('מדבקת שם');
+  await expect(label).toHaveText('כרטיס שם');
   await f.up();
   await page.waitForTimeout(400);
   expect(page.url()).toBe(department);

@@ -41,6 +41,7 @@ export function PatientSortToggle({ value, onChange, className = '' }: { value: 
   const hintId = useId();
   const next = OTHER_SORT[value];
   return (
+    <>
     <button
       type="button"
       onClick={() => onChange(next)}
@@ -51,9 +52,11 @@ export function PatientSortToggle({ value, onChange, className = '' }: { value: 
     >
       <ArrowUpDown aria-hidden="true" className="size-4 text-navy-600" />
       {SORT_WORDS[value]}
-      <span id={hintId} className="sr-only">
-        לחיצה: מיון {SORT_NAMES[next]}
-      </span>
     </button>
+    {/* What a click does – for screen readers (outside the button, so it never takes room in it). */}
+    <span id={hintId} className="sr-only">
+      לחיצה: מיון {SORT_NAMES[next]}
+    </span>
+    </>
   );
 }

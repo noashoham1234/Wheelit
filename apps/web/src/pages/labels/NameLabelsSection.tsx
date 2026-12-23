@@ -53,7 +53,7 @@ export function NameLabelsSection({
   const pages = useMemo(() => (settings.data ? layoutNameLabels(printed, settings.data) : []), [printed, settings.data]);
 
   const dialog = adding ? <ManualLabelDialog onAdd={onAddManual} onClose={() => setAdding(false)} /> : null;
-  if ((ids.length > 0 && patients.isPending) || settings.isPending) return <LoadingState label="מכינים את מדבקות השם…" />;
+  if ((ids.length > 0 && patients.isPending) || settings.isPending) return <LoadingState label="מכינים את כרטיסי השם…" />;
   if ((ids.length > 0 && patients.isError) || settings.isError) {
     return (
       <ErrorState
@@ -69,11 +69,11 @@ export function NameLabelsSection({
       return (
         <section className={cardClass}>
           <EmptyState
-            title="עדיין אין מדבקות להדפסה"
+            title="עדיין אין כרטיסים להדפסה"
             action={
               <button type="button" className={buttonClass('primary')} onClick={() => setAdding(true)} data-manual-add>
                 <PenLine aria-hidden="true" className="size-5" />
-                מדבקה ידנית
+                כרטיס ידני
               </button>
             }
           />
@@ -107,16 +107,16 @@ export function NameLabelsSection({
         <section className={`${cardClass} space-y-4 p-4 sm:p-6`} aria-labelledby="name-labels-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="name-labels-title" className="text-lg font-bold text-navy-950">
-              מדבקות שם
+              כרטיסי שם
             </h2>
             <button type="button" className={buttonClass('secondary', 'min-h-10')} onClick={() => setAdding(true)} data-manual-add>
               <PenLine aria-hidden="true" className="size-5" />
-              מדבקה ידנית
+              כרטיס ידני
             </button>
           </div>
           <p className="text-navy-800">
-            <strong className="ltr-nums">{printed.length}</strong> {printed.length === 1 ? 'מדבקה' : 'מדבקות'} ·{' '}
-            <strong className="ltr-nums">{totalPages}</strong> {totalPages === 1 ? 'עמוד' : 'עמודים'} (2 מדבקות בעמוד)
+            <strong className="ltr-nums">{printed.length}</strong> {printed.length === 1 ? 'כרטיס' : 'כרטיסים'} ·{' '}
+            <strong className="ltr-nums">{totalPages}</strong> {totalPages === 1 ? 'עמוד' : 'עמודים'} (2 כרטיסים בעמוד)
           </p>
           <ul className="flex flex-wrap gap-1.5" aria-label="המטופלים שיודפסו">
             {printed.filter((p) => !p.id.startsWith('manual-')).map((p) => (
@@ -134,7 +134,7 @@ export function NameLabelsSection({
             ))}
           </ul>
           {manual.length ? (
-            <ul className="flex flex-wrap gap-1.5" aria-label="מדבקות ידניות" data-manual-labels>
+            <ul className="flex flex-wrap gap-1.5" aria-label="כרטיסים ידניים" data-manual-labels>
               {manual.map((m) => {
                 const name = manualToLabelPatient(m).displayName;
                 return (
@@ -146,7 +146,7 @@ export function NameLabelsSection({
                       type="button"
                       onClick={() => onRemoveManual(m.key)}
                       className="flex size-9 items-center justify-center rounded-full text-navy-600 hover:bg-amber-100 hover:text-navy-950"
-                      aria-label={`הסרת המדבקה הידנית של ${name}`}
+                      aria-label={`הסרת הכרטיס הידני של ${name}`}
                     >
                       <X aria-hidden="true" className="size-4" />
                     </button>
@@ -162,7 +162,7 @@ export function NameLabelsSection({
           ) : null}
           {noLogo ? (
             <p role="note" className="flex flex-wrap items-center gap-2 rounded-lg bg-navy-50 p-3 text-navy-800">
-              עדיין לא הועלה לוגו של המוסד, ולכן המדבקה תודפס בלי לוגו.
+              עדיין לא הועלה לוגו של המוסד, ולכן הכרטיס יודפס בלי לוגו.
               {canEditSettings ? (
                 <Link to="/admin/institution" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
                   <Settings aria-hidden="true" className="size-4" />
@@ -191,9 +191,9 @@ export function NameLabelsSection({
             <li>
               מדפיסים <strong>בצבע</strong> על נייר A4 רגיל, ב<strong>גודל אמיתי (100%)</strong>, בלי "התאמה לדף".
             </li>
-            <li>גוזרים לאורך הקו המקווקו באמצע הדף: כל חצי הוא מדבקה אחת.</li>
+            <li>גוזרים לאורך הקו המקווקו באמצע הדף: כל חצי הוא כרטיס אחד.</li>
             <li>מכניסים לשרוול ניילון או מנילנים, ומחברים לכיסא של המטופל/ת.</li>
-            <li>המדבקה כוללת רק שם, מחלקה וציוד נלווה – בלי מידע רפואי ובלי מספר זהות.</li>
+            <li>הכרטיס כולל רק שם, מחלקה וציוד נלווה – בלי מידע רפואי ובלי מספר זהות.</li>
           </ul>
         </section>
       </div>

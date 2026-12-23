@@ -30,7 +30,7 @@ test('print one chair label: preview, "הדפסה" opens the print window with e
   await openChairMenu(page);
   await page.getByRole('button', { name: 'הדפסת ברקוד', exact: true }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'הדפסת מדבקות' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'הדפסה' })).toBeVisible();
   await expect(page.getByText('1 מדבקה')).toBeVisible();
   await expect(page.getByRole('list', { name: 'הכיסאות שיודפסו' })).toContainText('WC-8');
   await expect(page.getByRole('heading', { name: 'תצוגה מקדימה' })).toBeVisible();
@@ -48,7 +48,7 @@ test('print one chair label: preview, "הדפסה" opens the print window with e
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByTestId('print-page')).toHaveCount(1);
   await expect(page.getByTestId('print-page')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'הדפסת מדבקות' })).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'הדפסה' })).toBeHidden();
   const size = await page.getByTestId('print-page').evaluate((el) => [getComputedStyle(el).width, getComputedStyle(el).height]);
   expect(size.map((v) => Math.round(parseFloat(v)))).toEqual([793, 1122]); // 210 × 297 mm at 96 px per inch, minus 1px (so a page never spills onto a second sheet)
   await page.emulateMedia({ media: 'screen' });
@@ -85,10 +85,10 @@ test('several chairs from the list; X takes a chair out and the preview updates 
   await expect(chips).toHaveCount(2);
 });
 
-test('without a choice the print screen offers "מדבקות שם" or "ברקודים לכיסאות" (4R-f)', async ({ page }, testInfo) => {
+test('without a choice the print screen offers "כרטיסי שם" or "ברקודים לכיסאות" (4R-f)', async ({ page }, testInfo) => {
   await loginViaApi(page, PHYSIO);
   await page.goto('/labels');
-  await page.getByRole('button', { name: /מדבקות שם/ }).click();
+  await page.getByRole('button', { name: /כרטיסי שם/ }).click();
   // Departments are buttons (no drop-down); the print bar appears once someone is chosen.
   await expect(page.locator('[data-print-bar]')).toHaveCount(0);
   await page.getByRole('group', { name: 'מחלקה' }).getByRole('button', { name: 'ספיר', exact: true }).click();
@@ -100,7 +100,7 @@ test('without a choice the print screen offers "מדבקות שם" or "ברקו�
   // chosen button is marked and the other one switches the list.
   if (!testInfo.project.name.includes('phone')) {
     await page.goto('/labels');
-    const names = page.getByRole('button', { name: /מדבקות שם/ });
+    const names = page.getByRole('button', { name: /כרטיסי שם/ });
     const chairs = page.getByRole('button', { name: /ברקודים לכיסאות/ });
     await names.click();
     await expect(names).toHaveAttribute('aria-pressed', 'true');
@@ -114,7 +114,7 @@ test('without a choice the print screen offers "מדבקות שם" or "ברקו�
   }
   // A single patient is chosen by clicking their row.
   await page.goto('/labels');
-  await page.getByRole('button', { name: /מדבקות שם/ }).click();
+  await page.getByRole('button', { name: /כרטיסי שם/ }).click();
   await page.getByRole('list', { name: 'מטופלים' }).getByText('הדגמה מטופל/ת 02').first().click();
   await expect(page.locator('[data-print-bar]')).toContainText('נבחר/ה מטופל/ת אחד/ת');
 });

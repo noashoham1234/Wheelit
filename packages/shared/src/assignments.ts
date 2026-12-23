@@ -123,7 +123,7 @@ export function chainLabelLines(result: ChainResult): string[] {
   for (const step of result.steps) {
     if (step.fromPatient) lines.push(removeNameLabelReminder(step.fromPatient.displayName, step.assetCode));
     if (step.previousAssetCode) lines.push(moveNameLabelReminder(step.patientDisplayName, step.previousAssetCode, step.assetCode));
-    else if (step.firstChair) lines.push(`ל${step.patientDisplayName} עדיין אין מדבקת שם.`);
+    else if (step.firstChair) lines.push(`ל${step.patientDisplayName} עדיין אין כרטיס שם.`);
     else lines.push(attachNameLabelReminder(step.patientDisplayName, step.assetCode));
   }
   if (result.returned && !result.steps.some((s) => s.previousAssetCode === result.returned!.assetCode)) {
@@ -179,21 +179,21 @@ export function chairAssignProblem(chair: { lifecycle: LifecycleState; condition
  * The name label belongs to the PATIENT (user decision 2026-11-29): it moves with
  * them from chair to chair. A new label is printed only for a patient's first
  * chair, after a department move (the department is printed on it), or when it
- * was lost ("המדבקה אבדה?").
+ * was lost ("הכרטיס אבד?").
  */
 /** After a return to storage: the label must come off the chair. */
 export function removeNameLabelReminder(patientDisplayName: string, assetCode: string): string {
-  return `יש להסיר את מדבקת השם של ${patientDisplayName} מהכיסא ${assetCode}.`;
+  return `יש להוריד את כרטיס השם של ${patientDisplayName} מהכיסא ${assetCode}.`;
 }
 
 /** After a replacement: the label moves from the old chair to the new one. */
 export function moveNameLabelReminder(patientDisplayName: string, fromAssetCode: string, toAssetCode: string): string {
-  return `להעביר את מדבקת השם של ${patientDisplayName} מהכיסא ${fromAssetCode} לכיסא ${toAssetCode}.`;
+  return `להעביר את כרטיס השם של ${patientDisplayName} מהכיסא ${fromAssetCode} לכיסא ${toAssetCode}.`;
 }
 
 /** After assigning a chair to a patient who had a chair before: their existing label goes on it. */
 export function attachNameLabelReminder(patientDisplayName: string, assetCode: string): string {
-  return `להדביק את מדבקת השם של ${patientDisplayName} על הכיסא ${assetCode}.`;
+  return `לתלות את כרטיס השם של ${patientDisplayName} על הכיסא ${assetCode}.`;
 }
 
 /** What the API answers after assign / return / replace (the web shows the next step). */
@@ -216,7 +216,7 @@ export interface AssignmentResult {
 /**
  * The message after saving a chain (user, 2026-12-10): at most two short lines – what happened, then
  * what to do with the name label. Nothing the user already sees on the screen is repeated.
- *   "WC-31 שויך לכהן רחל." / "להעביר את מדבקת השם."
+ *   "WC-31 שויך לכהן רחל." / "להעביר את כרטיס השם."
  */
 export function chainToastText(result: ChainResult): { message: string; details: string } {
   const first = result.steps[0]!;
@@ -228,14 +228,14 @@ export function chainToastText(result: ChainResult): { message: string; details:
   if (result.waiting) message += ` ${result.waiting.displayName} מחכה לכיסא.`;
   const details =
     result.steps.length > 1 || first.fromPatient
-      ? 'להחליף את מדבקות השם.'
+      ? 'להחליף את כרטיסי השם.'
       : first.firstChair
-        ? 'אין עדיין מדבקת שם.'
-        : 'להעביר את מדבקת השם.';
+        ? 'אין עדיין כרטיס שם.'
+        : 'להעביר את כרטיס השם.';
   return { message, details };
 }
 
-/** After a return (user, 2026-12-10): "WC-6 הוחזר למחסן מבואה." / "להסיר את מדבקת השם." */
+/** After a return (user, 2026-12-10): "WC-6 הוחזר למחסן מבואה." / "להוריד את כרטיס השם." */
 export function returnToastText(returned: { assetCode: string; storageName: string }): { message: string; details: string } {
-  return { message: `${returned.assetCode} הוחזר ל${returned.storageName}.`, details: 'להסיר את מדבקת השם.' };
+  return { message: `${returned.assetCode} הוחזר ל${returned.storageName}.`, details: 'להוריד את כרטיס השם.' };
 }

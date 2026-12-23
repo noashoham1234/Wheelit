@@ -204,7 +204,7 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
           </Field>
           <ImagePicker
             label="לוגו"
-            hint={`PNG או JPG, עד ${MB(IMAGE_LIMITS.logo)}. מומלץ רקע שקוף ורוחב של 1000 פיקסלים לפחות. מודפס בפינה השמאלית התחתונה של מדבקת השם.`}
+            hint={`PNG או JPG, עד ${MB(IMAGE_LIMITS.logo)}. מומלץ רקע שקוף ורוחב של 1000 פיקסלים לפחות. מודפס בפינה השמאלית התחתונה של כרטיס השם.`}
             value={logo}
             maxBytes={IMAGE_LIMITS.logo}
             onChange={setLogo}
@@ -276,10 +276,10 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
 
         <section className={`${cardClass} space-y-5 p-4 sm:p-6`} aria-labelledby="name-label-title">
           <h2 id="name-label-title" className="text-lg font-bold text-navy-950">
-            מדבקת שם
+            כרטיס שם
           </h2>
           <fieldset>
-            <legend className="mb-2 font-medium text-navy-900">רקע המדבקה</legend>
+            <legend className="mb-2 font-medium text-navy-900">רקע הכרטיס</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {LABEL_BACKGROUND_MODES.map((mode) => (
                 <label

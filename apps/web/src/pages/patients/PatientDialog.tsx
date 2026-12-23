@@ -365,13 +365,13 @@ export function PatientDialog({
   );
 }
 
-/** After a move: "הדפסת מדבקת שם חדשה" (the name label is on the chair). */
+/** After a move: "הדפסת כרטיס שם חדש" (the name label is on the chair). */
 export function NewLabelOffer({ patient, onClose }: { patient: PatientListItem; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} title="להדפיס מדבקת שם חדשה?">
+    <Modal open onClose={onClose} title="להדפיס כרטיס שם חדש?">
       <ModalBody className="space-y-4 pt-1">
         <p className="text-navy-800">
-          {patient.displayName} עבר/ה למחלקת {patient.departmentName}. מדבקת השם שעל הכיסא מציגה עדיין את המחלקה הקודמת.
+          {patient.displayName} עבר/ה למחלקת {patient.departmentName}. כרטיס השם שעל הכיסא מציג עדיין את המחלקה הקודמת.
         </p>
         </ModalBody>
         <ModalFooter>
@@ -380,7 +380,7 @@ export function NewLabelOffer({ patient, onClose }: { patient: PatientListItem; 
           </button>
           <Link to={nameLabelsLink([patient.id])} className={buttonClass('primary')} data-autofocus>
             <Printer aria-hidden="true" className="size-5" />
-            הדפסת מדבקת שם חדשה
+            הדפסת כרטיס שם חדש
           </Link>
         </ModalFooter>
     </Modal>

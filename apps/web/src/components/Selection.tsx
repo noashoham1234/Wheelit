@@ -5,12 +5,12 @@ import { buttonClass } from './ui.ts';
 /**
  * Selection for printing (2026-12-09, after the "one door" review) – no checkboxes. A long press on a
  * card / row, or this button, starts "מצב בחירה"; then a tap adds or removes. On a computer the
- * button says what it is for ("בחירה להדפסת מדבקות"); on a phone it is short ("בחירה") – it is there
+ * button says what it is for ("בחירה להדפסת כרטיסים"); on a phone it is short ("בחירה") – it is there
  * for screen readers, which cannot long-press.
  */
 export function SelectionModeButton({ on, onChange, purpose, className = 'min-h-11' }: { on: boolean; onChange: (on: boolean) => void; purpose: 'labels' | 'barcodes'; className?: string }) {
   const phone = useIsPhone();
-  const long = purpose === 'labels' ? 'בחירה להדפסת מדבקות' : 'בחירה להדפסת ברקודים';
+  const long = purpose === 'labels' ? 'בחירה להדפסת כרטיסים' : 'בחירה להדפסת ברקודים';
   return (
     <button
       type="button"

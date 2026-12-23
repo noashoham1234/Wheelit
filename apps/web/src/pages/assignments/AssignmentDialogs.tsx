@@ -32,10 +32,10 @@ const LABEL_TOAST_MS = 8000;
  * After saving: ONE temporary message (closes by itself after 8 s, or with X) with
  * what was done and what to do with the name label – which belongs to the PATIENT
  * and moves with them (decided 2026-11-29):
- * - assign, first chair ever → "הדפסת מדבקת שם" button (computers);
- * - assign, had a chair before → "להדביק את מדבקת השם…" (+ "המדבקה אבדה?" on computers);
+ * - assign, first chair ever → "הדפסת כרטיס שם" button (computers);
+ * - assign, had a chair before → "לתלות את כרטיס השם…" (+ "הכרטיס אבד?" on computers);
  * (the flow has its own message – flow/useChainToast).
- * - return → "יש להסיר את מדבקת השם…".
+ * - return → "יש להוריד את כרטיס השם…".
  */
 function useDoneToast() {
   const toast = useToast();
@@ -45,14 +45,14 @@ function useDoneToast() {
   return (flow: Flow, r: AssignmentResult) => {
     const name = r.patientDisplayName;
     const printLabel = () => navigate(`/labels?patients=${r.patientId}`);
-    const lost = canPrint ? { label: 'המדבקה אבדה? הדפסה', onClick: printLabel, variant: 'link' as const, icon: 'print' as const } : undefined;
+    const lost = canPrint ? { label: 'הכרטיס אבד? הדפסה', onClick: printLabel, variant: 'link' as const, icon: 'print' as const } : undefined;
     if (flow === 'assign') {
       const message = `${r.assetCode} שויך ל${name}.`;
-      if (!r.firstChair) toast.show(message, 'success', { details: 'להעביר את מדבקת השם.', action: lost, durationMs: LABEL_TOAST_MS });
+      if (!r.firstChair) toast.show(message, 'success', { details: 'להעביר את כרטיס השם.', action: lost, durationMs: LABEL_TOAST_MS });
       else if (canPrint)
         toast.show(message, 'success', {
-          details: 'אין עדיין מדבקת שם.',
-          action: { label: 'הדפסת מדבקת שם', onClick: printLabel, variant: 'button', icon: 'print' },
+          details: 'אין עדיין כרטיס שם.',
+          action: { label: 'הדפסת כרטיס שם', onClick: printLabel, variant: 'button', icon: 'print' },
           durationMs: LABEL_TOAST_MS,
         });
       else toast.show(message, 'success');
@@ -272,7 +272,7 @@ function flowChairOf(c: PickedChair): FlowChair {
     assetCode: c.assetCode,
     modelName: c.modelName,
     seatSizeLabel: c.seatSizeLabel,
-    where: c.holder ? `אצל ${c.holder.displayName} · מחלקת ${c.holder.departmentName}` : `פנוי · ${c.locationName ?? 'מחסן'}`,
+    where: c.holder ? `אצל ${c.holder.displayName} · מחלקת ${c.holder.departmentName}` : (c.locationName ?? 'מחסן'),
     holder: c.holder ?? null,
   };
 }

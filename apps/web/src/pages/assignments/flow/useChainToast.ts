@@ -28,8 +28,8 @@ export function useChainToast() {
         : !canPrint
         ? undefined
         : firstLabel
-          ? { label: 'הדפסת מדבקת שם', onClick: () => navigate(`/labels?patients=${firstLabel.patientId}`), variant: 'button', icon: 'print' }
-          : { label: 'המדבקה אבדה? הדפסה', onClick: () => navigate(`/labels?patients=${first.patientId}`), variant: 'link', icon: 'print' },
+          ? { label: 'הדפסת כרטיס שם', onClick: () => navigate(`/labels?patients=${firstLabel.patientId}`), variant: 'button', icon: 'print' }
+          : { label: 'הכרטיס אבד? הדפסה', onClick: () => navigate(`/labels?patients=${first.patientId}`), variant: 'link', icon: 'print' },
       durationMs: CHAIN_TOAST_MS,
     });
   };

@@ -24,9 +24,9 @@ test('department page: choose patients for name labels without checkboxes; the p
   await page.getByRole('link', { name: 'אודם', exact: true }).click();
   const cards = page.locator('[data-patient-card]');
   await expect(cards.first()).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /להדפסת מדבקת שם/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /להדפסת כרטיס שם/ })).toHaveCount(0);
   const mode = page.locator('[data-selection-mode]');
-  await expect(mode).toHaveText(isMobile ? 'בחירה' : 'בחירה להדפסת מדבקות');
+  await expect(mode).toHaveText(isMobile ? 'בחירה' : 'בחירה להדפסת כרטיסים');
 
   if (isMobile) {
     await longPress(page, '[data-patient-card]');

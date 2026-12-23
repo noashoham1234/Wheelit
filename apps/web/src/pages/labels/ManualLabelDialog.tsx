@@ -8,7 +8,7 @@ import type { ManualLabel } from '../../labels/manualLabels.ts';
 import { AppSelect } from '../../components/AppSelect.tsx';
 
 /**
- * "מדבקה ידנית" (2026-12-08): two free Hebrew lines – "שורה ראשונה" (printed as the Hebrew name),
+ * "כרטיס ידני" (2026-12-08): two free Hebrew lines – "שורה ראשונה" (printed as the Hebrew name),
  * "שורה שנייה" (optional, printed where the English name goes) – and the department (the strip at the
  * top). No accessories, no transliteration. Only for printing: nothing is sent or saved.
  */
@@ -34,7 +34,7 @@ export function ManualLabelDialog({ onAdd, onClose }: { onAdd: (label: Omit<Manu
 
   const departments = (catalogs.data?.departments ?? []).filter((d) => d.active);
   return (
-    <Modal open onClose={onClose} title="מדבקה ידנית">
+    <Modal open onClose={onClose} title="כרטיס ידני">
       <form onSubmit={submit} noValidate className={modalFormClass}>
         <ModalBody className="space-y-4 pt-2">
           <p className="text-sm text-navy-700">רק להדפסה – הטקסט לא נשמר במערכת.</p>

@@ -10,6 +10,7 @@ import { focusFirstError } from '../../../lib/focusError.ts';
 import { WaitingTag } from '../WaitingTag.tsx';
 import { AssignFlow } from './AssignFlow.tsx';
 import { flowPatientOf, rankPatientsForChair, type FlowChair, type FlowPatient } from './flowLogic.ts';
+import { useIsPhone } from '../../../lib/device.ts';
 
 /**
  * "One door" (2026-12-09), chair first – "למי לשייך את WC-31?": from the chair page ("שיוך למטופל/ת")
@@ -17,6 +18,8 @@ import { flowPatientOf, rankPatientsForChair, type FlowChair, type FlowPatient }
  * first); choosing one opens the same flow (`AssignFlow`) with the chair already chosen.
  */
 export function ChairToPatient({ chair, departmentId, onClose }: { chair: FlowChair; departmentId?: string; onClose: () => void }) {
+  // A computer: the window is as tall as its content (2026-12-22); a phone: a steady sheet.
+  const phone = useIsPhone();
   const [q, setQ] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<PatientListItem | null>(null);
   const [tried, setTried] = useState(false);
@@ -89,7 +92,7 @@ export function ChairToPatient({ chair, departmentId, onClose }: { chair: FlowCh
     );
 
   return (
-    <Modal open onClose={onClose} title={`למי לשייך את ${chair.assetCode}?`} placement="panel" fixedHeight>
+    <Modal open onClose={onClose} title={`למי לשייך את ${chair.assetCode}?`} placement="panel" fixedHeight={phone}>
       <ModalBody className="space-y-4">
         <p className="rounded-xl bg-navy-50 px-4 py-3 text-navy-900" data-flow-chair-summary>
           <span className="ltr-nums font-bold">{chair.assetCode}</span> · {chair.modelName} <span className="ltr-nums">{chair.seatSizeLabel}</span>

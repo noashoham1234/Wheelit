@@ -95,7 +95,7 @@ test('department page: the toolbar, compact cards (a chair = one line, no button
   const win = page.locator('[data-patient-window]');
   await expect(win.locator('[data-chair-action]')).toHaveText(['החלפה', 'למחסן', 'לתיקון']);
   await expect(win.getByRole('group', { name: `פעולות על הכיסא ${chair.assetCode}` })).toBeVisible();
-  await expect(win.locator('[data-patient-action]')).toHaveText(['עריכת פרטים', 'הדפסת מדבקת שם', 'בקשה לכיסא', 'היסטוריה ופרטים מלאים']);
+  await expect(win.locator('[data-patient-action]')).toHaveText(['עריכת פרטים', 'הדפסת כרטיס שם', 'בקשה לכיסא', 'היסטוריה ופרטים מלאים']);
   // A phone shows the usual window without scrolling.
   if (testInfo.project.name !== 'desktop') {
     const fits = await page.getByRole('dialog').evaluate((dialog) => {
@@ -233,4 +233,149 @@ test('a patient who left with a chair: the light "החזרת הכיסא למחס
   await page.keyboard.press('Escape');
   await back.click();
   await expect(page.getByRole('dialog', { name: `החזרת ${chair.assetCode} למחסן` })).toBeVisible();
+});
+
+/** The two bottom buttons (2026-12-22): equal halves, each on one line; right = ביטול / חזרה / סגירה, left = the action. */
+async function expectFooter(page: Page, right: string, left: string | RegExp) {
+  const buttons = page.getByRole('dialog').last().locator('[data-modal-footer] > *');
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toHaveText(right);
+  await expect(buttons.last()).toHaveText(left);
+  const boxes = await buttons.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(el).lineHeight) || 24;
+      // Every part (icon, text) inside the button – an RTL overflow to the left is not in scrollWidth.
+      const inside = [...el.querySelectorAll("*")].every((child) => {
+        const c = child.getBoundingClientRect();
+        return c.width === 0 || (c.left >= r.left - 1 && c.right <= r.right + 1);
+      });
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      return { x: r.x, width: r.width, oneLine: inside && text.left >= r.left - 1 && text.right <= r.right + 1 && r.height < line * 2 + 16 };
+    }),
+  );
+  expect(Math.abs(boxes[0]!.width - boxes[1]!.width)).toBeLessThanOrEqual(2);
+  expect(boxes[0]!.x).toBeGreaterThan(boxes[1]!.x);
+  expect(boxes.every((b) => b.oneLine), 'a footer button wraps or is cut').toBe(true);
+}
+
+const axeDialog = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).include('[role="dialog"]').analyze()).violations.map((v) => `${v.id}: ${v.help}`);
+
+test('the assignment flow (2026-12-22): a first chair in one step with the name-card reminder; a replacement in two steps with "מה יקרה:"', async ({ page }, testInfo) => {
+  const tag = `זרימה${word(testInfo.project.name)}${Date.now() % 100000}`;
+  const api = await server(page);
+  const p = await api.patient(tag);
+  const [first, second] = [await api.chair(), await api.chair()];
+  await loginViaApi(page, PHYSIO);
+  await openDepartmentPage(page, api.department.id, tag);
+
+  // 1. A first chair: compact rows, the search without a title (+ the scan icon on a phone), one step.
+  await page.locator(`[data-patient-card="${p.displayName}"] [data-main-action="assign"]`).click();
+  const flow = page.getByRole('dialog').filter({ has: page.locator('[data-flow-question]') });
+  await expect(flow.locator('[data-flow-chair]').first()).toBeVisible();
+  await expect(flow.getByRole('searchbox', { name: 'חיפוש כיסא' })).toHaveAttribute('placeholder', 'חיפוש קוד או דגם');
+  await expect(flow.getByRole('button', { name: 'סריקת ברקוד' })).toHaveCount(testInfo.project.name === 'desktop' ? 0 : 1);
+  await expectFooter(page, 'ביטול', 'בחרו כיסא');
+  await flow.getByRole('searchbox', { name: 'חיפוש כיסא' }).fill(first.assetCode);
+  const row = flow.locator(`[data-flow-chair="${first.assetCode}"]`);
+  await expect(row.locator('[data-flow-chair-line]')).toHaveText(new RegExp(`^${first.assetCode} · .+ · \\d+X\\d+$`));
+  await expect(row.locator('[data-flow-chair-where]')).not.toContainText('פנוי');
+  expect((await row.boundingBox())!.height).toBeLessThan(70);
+  await row.click();
+  await expectFooter(page, 'ביטול', `שיוך ${first.assetCode}`);
+  expect(await axeDialog(page)).toEqual([]);
+  await flow.locator('[data-flow-save]').click();
+  const done = page.getByRole('dialog', { name: `${first.assetCode} שויך ל${p.displayName}` });
+  await expect(done.locator('[data-flow-card-reminder]')).toHaveText(`כרטיס השם: לתלות על ${first.assetCode} את כרטיס השם של ${p.displayName}.`);
+  await expectFooter(page, 'סגירה', 'הדפסת כרטיס שם');
+  expect(await axeDialog(page)).toEqual([]);
+  await done.getByRole('button', { name: 'סגירה', exact: true }).click();
+
+  // 2. A replacement: step 1 the chair ("הבא"), step 2 what happens to the old one – the storage rooms right under
+  //    the choice, "מה יקרה:", "שמירה" (no review, no note).
+  const card = page.locator(`[data-patient-card="${p.displayName}"]`);
+  await expect(card.locator('[data-chair-band="chair"]')).toContainText(first.assetCode);
+  await card.locator('[data-patient-open]').click();
+  await page.locator('[data-chair-action="replace"]').click();
+  await expect(flow.locator('[data-flow-progress]')).toContainText('שלב 1 מתוך 2');
+  await flow.getByRole('searchbox', { name: 'חיפוש כיסא' }).fill(second.assetCode);
+  await flow.locator(`[data-flow-chair="${second.assetCode}"]`).click();
+  await expectFooter(page, 'ביטול', 'הבא');
+  await flow.locator('[data-flow-next]').click();
+  await expect(flow.locator('[data-flow-question]')).toHaveText(`מה לעשות עם ${first.assetCode}?`);
+  await expectFooter(page, 'חזרה', 'שמירה');
+  await flow.locator('[data-flow-choice="repair"]').click();
+  // The repair still asks where the chair waits (as before).
+  await flow.locator('[data-storage-chips]').getByRole('radio', { name: 'מחסן מבואה' }).click();
+  await expect(flow.locator('[data-flow-summary]')).toContainText(`${first.assetCode} יישלח לתיקון (ימתין במחסן מבואה).`);
+  await flow.locator('[data-flow-choice="storage"]').click();
+  await flow.locator('[data-storage-chips]').getByRole('radio', { name: 'מחסן מבואה' }).click();
+  await expect(flow.locator('[data-flow-summary]')).toContainText(`${p.displayName} יקבל/תקבל את ${second.assetCode}.`);
+  await expect(flow.locator('[data-flow-summary]')).toContainText(`${first.assetCode} יחזור למחסן מבואה.`);
+  await expect(flow.getByLabel('הערה')).toHaveCount(0);
+  expect(await axeDialog(page)).toEqual([]);
+  await flow.locator('[data-flow-save]').click();
+  const replaced = page.getByRole('dialog', { name: `${second.assetCode} שויך ל${p.displayName}` });
+  await expect(replaced.locator('[data-flow-done-text]')).toHaveText(`${first.assetCode} חזר למחסן מבואה.`);
+  await replaced.getByRole('button', { name: 'סגירה', exact: true }).click();
+  await expect(card.locator('[data-chair-band="chair"]')).toContainText(second.assetCode);
+});
+
+/** Buttons that must stay on one line, inside their box (icon and text): a dialog's footer, toolbars, the chair actions. */
+async function expectOneLineButtons(page: Page, scope: string) {
+  const bad = await page.evaluate((selector) => {
+    const out: string[] = [];
+    for (const root of document.querySelectorAll(selector)) {
+      for (const el of root.querySelectorAll<HTMLElement>('button, a')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const line = parseFloat(getComputedStyle(el).lineHeight) || 24;
+        const parts = [...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect()).filter((c) => c.width > 1);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const inside = [...parts, text].every((c) => c.left >= r.left - 1 && c.right <= r.right + 1);
+        if (!inside || r.height >= line * 2 + 16) out.push(`${(el.innerText || el.getAttribute('aria-label') || '').trim()} (${Math.round(r.width)}×${Math.round(r.height)})`);
+      }
+    }
+    return out;
+  }, scope);
+  expect(bad, `buttons that wrap or stick out in ${scope}`).toEqual([]);
+}
+
+test('every button stays on one line (phone, iPhone, computer): toolbars, the chair actions and the dialogs\' footers', async ({ page }, testInfo) => {
+  const tag = `שורה${word(testInfo.project.name)}${Date.now() % 100000}`;
+  const api = await server(page);
+  const p = await api.patient(tag);
+  const chair = await api.chair();
+  await api.assign(chair.id, p.id);
+  await loginViaApi(page, PHYSIO);
+  await page.goto('/locations');
+  await expectOneLineButtons(page, '[data-locations-tools], section[aria-labelledby="storage-title"] > div:first-child');
+  await openDepartmentPage(page, api.department.id, tag);
+  await expectOneLineButtons(page, '[data-board-tools], [data-patient-card], [data-place-color]');
+  await page.locator(`[data-patient-card="${p.displayName}"] [data-patient-open]`).click();
+  await expectOneLineButtons(page, '[data-chair-area] [role="group"]');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The dialogs from the window: return, a chair request, editing the patient.
+  for (const open of [
+    () => page.locator('[data-chair-action="return"]').click(),
+    () => page.locator('[data-patient-action="request"] button').click(),
+    () => page.locator('[data-patient-action="edit"] button').click(),
+  ]) {
+    await page.locator(`[data-patient-card="${p.displayName}"] [data-patient-open]`).click();
+    await open();
+    await expect(page.locator('[data-modal-footer]').last()).toBeVisible();
+    await expectOneLineButtons(page, '[data-modal-footer]');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  // Adding a patient (the banner) and the replacement flow.
+  await page.locator('[data-banner-action]').click();
+  await expectOneLineButtons(page, '[data-modal-footer]');
+  await page.keyboard.press('Escape');
 });

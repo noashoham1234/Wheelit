@@ -2,7 +2,7 @@ import { Printer } from 'lucide-react';
 import { buttonClass } from './ui.ts';
 
 /**
- * The bar at the bottom once something is chosen for printing (the chair list, "הדפסת מדבקות", a
+ * The bar at the bottom once something is chosen for printing (the chair list, "הדפסה", a
  * department page). After the "one door" review (2026-12-09): plain white (no blur); line 1 how many
  * are chosen; line 2 "ביטול הבחירה" (light, right) and the print button (dark, left), the same
  * height. It sticks above the phone's bottom bar; being the last thing on the page, the last card can

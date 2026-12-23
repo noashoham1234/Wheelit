@@ -129,7 +129,7 @@ test('smart search, filter tags and multi-select for QR labels', async ({ page, 
   await expect(page.locator('[data-print-count]')).toHaveText(`נבחרו ${expected} כיסאות`);
   await page.locator('[data-print-bar]').getByRole('button', { name: 'הדפסת ברקוד' }).click();
   await expect(page).toHaveURL(/\/labels\?chairs=/);
-  await expect(page.getByRole('heading', { level: 1, name: 'הדפסת מדבקות' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'הדפסה' })).toBeVisible();
   await expect(page.getByText(new RegExp(`^${expected} מדבקות`))).toBeVisible();
   await expect(page.getByRole('list', { name: 'הכיסאות שיודפסו' })).not.toContainText(new RegExp(`${firstCode}(?!\\d)`));
 

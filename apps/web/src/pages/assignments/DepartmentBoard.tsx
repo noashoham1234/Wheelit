@@ -230,7 +230,7 @@ function PatientCard({
           <div className="flex flex-col items-center gap-1 text-teal-800" style={{ width: SWIPE_DISTANCE }}>
             <Printer className={`size-6 transition-transform duration-150 ${swipe.armed ? 'scale-125' : ''}`} />
             <span data-swipe-label className="text-sm font-semibold whitespace-nowrap">
-              {swipe.armed ? 'לשחרר להדפסה' : 'מדבקת שם'}
+              {swipe.armed ? 'לשחרר להדפסה' : 'כרטיס שם'}
             </span>
           </div>
         </div>

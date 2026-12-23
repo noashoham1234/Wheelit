@@ -157,7 +157,11 @@ export function ModalBody({ children, className = '' }: { children: ReactNode; c
 /** The dialog buttons: always visible at the bottom of the window. */
 export function ModalFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="-mx-6 mt-3 flex shrink-0 flex-wrap justify-end gap-2 border-t border-navy-100 px-6 pt-4 pb-[env(safe-area-inset-bottom)]">{children}</div>
+    // Every dialog (2026-12-22): the buttons share the width equally, each on ONE line; first (right) = ביטול / חזרה / סגירה,
+    // last (left) = the action.
+    <div className="-mx-6 mt-3 flex shrink-0 gap-2 border-t border-navy-100 px-6 pt-4 pb-[env(safe-area-inset-bottom)] [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:px-2" data-modal-footer>
+      {children}
+    </div>
   );
 }
 

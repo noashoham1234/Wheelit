@@ -62,10 +62,10 @@ export async function openPatient(page: Page, name: string) {
 
 /**
  * The patient's actions list ("one door", 2026-12-09 – it replaced the patient ⋮): "עריכה" →
- * "עריכת פרטים", "מדבקת שם" → "הדפסת מדבקת שם" (old names still accepted).
+ * "עריכת פרטים", "כרטיס שם" → "הדפסת כרטיס שם" (old names still accepted).
  */
 export async function patientMenu(page: Page, item: string) {
-  const name = item === 'עריכה' ? 'עריכת פרטים' : item === 'מדבקת שם' ? 'הדפסת מדבקת שם' : item;
+  const name = item === 'עריכה' ? 'עריכת פרטים' : item === 'כרטיס שם' ? 'הדפסת כרטיס שם' : item;
   await page.locator('[data-patient-actions]').first().getByRole('button', { name, exact: true }).click();
 }
 

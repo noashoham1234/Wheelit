@@ -113,7 +113,7 @@ test('B: a replacement – the best match first, the old chair to a patient who 
   await expect(flow.locator(`[data-flow-review-row="${p0.displayName}"] [data-flow-before]`)).toContainText(old.assetCode);
   await expect(flow.locator(`[data-flow-review-row="${p0.displayName}"] [data-flow-after]`)).toContainText(fresh.assetCode);
   await expect(flow.locator(`[data-flow-review-row="${x.displayName}"] [data-flow-after]`)).toContainText(old.assetCode);
-  await expect(flow.locator('[data-flow-labels]')).toContainText(`ולתלות במקומה את המדבקה של ${x.displayName}`);
+  await expect(flow.locator('[data-flow-labels]')).toContainText(`ולתלות במקומו את הכרטיס של ${x.displayName}`);
   await shot(page, testInfo, '3-review');
   await flow.getByRole('button', { name: 'שמירה', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText('בוצעו 2 העברות.', { timeout: 20_000 });
@@ -164,7 +164,7 @@ test('D: "סריקה" on a department page (phones) → "למי לשייך את 
   await page.locator('[data-board-scan]').click();
   const dialog = page.getByRole('dialog', { name: 'למי לשייך את WC-3?' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.locator('[data-flow-chair-summary]')).toContainText('פנוי');
+  await expect(dialog.locator('[data-flow-chair-summary]')).toContainText('WC-3');
   // Without a choice the button says what is missing.
   await dialog.locator('[data-flow-next]').click();
   await expect(dialog.getByText('יש לבחור מטופל/ת')).toBeVisible();

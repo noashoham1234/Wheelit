@@ -309,7 +309,7 @@ function ActionItem({ icon, label, onClick, to, testId }: { icon: ReactNode; lab
 }
 
 /**
- * The list of actions ON THE PATIENT (patient window and patient page, 2026-12-22): עריכת פרטים, הדפסת מדבקת שם,
+ * The list of actions ON THE PATIENT (patient window and patient page, 2026-12-22): עריכת פרטים, הדפסת כרטיס שם,
  * בקשה לכיסא, לא צריך/ה כיסא (while waiting) and, in the window, "היסטוריה ופרטים מלאים" (the patient page). What is
  * done with the chair is in `ChairArea`.
  */
@@ -342,7 +342,7 @@ export function PatientActions({
     );
   }
   if (canPrint) {
-    items.push(<ActionItem key="label" testId="label" icon={<Printer className="size-5" />} label="הדפסת מדבקת שם" onClick={() => navigate(`/labels?patients=${p.id}`)} />);
+    items.push(<ActionItem key="label" testId="label" icon={<Printer className="size-5" />} label="הדפסת כרטיס שם" onClick={() => navigate(`/labels?patients=${p.id}`)} />);
   }
   if (canRequest && p.active && !p.activeRequest) {
     items.push(

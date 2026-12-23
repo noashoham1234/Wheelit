@@ -168,7 +168,7 @@ test('name labels: a missing English name is completed before printing (editable
   await dialog.getByRole('button', { name: 'שמירה' }).click();
   await expect(page.getByTestId('toasts').getByText('נשמר.')).toBeVisible();
 
-  await patientMenu(page, 'מדבקת שם');
+  await patientMenu(page, 'כרטיס שם');
   await expect(page).toHaveURL(/\/labels\?patients=/);
   const completions = page.getByRole('region', { name: 'השלמות שם לבדיקה לפני ההדפסה' });
   await expect(completions.getByLabel('שם משפחה באנגלית')).toHaveValue('Hadgama');

@@ -126,10 +126,10 @@ test('bell on a phone: full width, the request readable, a big "איפוס סי�
   await expect(page).toHaveURL(/\/wheelchairs$/);
 });
 
-test('printing labels on a phone: the print screen starts with "מדבקות שם" / "ברקודים לכיסאות" (4R-f)', async ({ page }) => {
+test('printing labels on a phone: the print screen starts with "כרטיסי שם" / "ברקודים לכיסאות" (4R-f)', async ({ page }) => {
   await loginViaApi(page, ADMIN);
   await page.goto('/labels');
-  await expect(page.getByRole('heading', { level: 1, name: 'הדפסת מדבקות' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'הדפסה' })).toBeVisible();
   await page.getByRole('button', { name: /ברקודים לכיסאות/ }).click();
   await page.getByLabel('חיפוש כיסא').fill('WC-3');
   await page.getByRole('checkbox', { name: 'בחירת WC-3', exact: true }).check();

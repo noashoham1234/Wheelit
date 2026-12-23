@@ -69,12 +69,12 @@ test('moving a patient to another department moves their chair', async ({ page, 
   await expect(page.getByText(new RegExp(`הועבר/ה למחלקת ענבר עם ${chairCode}`))).toBeVisible();
 
   // The name label on the chair is now out of date: on a computer the app offers a new one.
-  const offer = page.getByRole('dialog', { name: 'להדפיס מדבקת שם חדשה?' });
+  const offer = page.getByRole('dialog', { name: 'להדפיס כרטיס שם חדש?' });
   if (isMobile) {
     await expect(offer).toHaveCount(0);
   } else {
     await expect(offer).toContainText('עבר/ה למחלקת ענבר');
-    await offer.getByRole('link', { name: 'הדפסת מדבקת שם חדשה' }).click();
+    await offer.getByRole('link', { name: 'הדפסת כרטיס שם חדש' }).click();
     await expect(page).toHaveURL(/\/labels\?patients=/);
     await expect(page.getByTestId('label-page-preview').getByText('מחלקת ענבר')).toBeVisible();
     await page.goBack();

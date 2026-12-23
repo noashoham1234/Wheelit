@@ -84,7 +84,7 @@ export const roleLabels: Record<UserRole, string> = {
 
 /** What each role means, shown when choosing a role. */
 export const roleDescriptions: Record<UserRole, string> = {
-  physiotherapist: 'עבודה שוטפת: כיסאות, שיוכים, מטופלים ומדבקות, פניות לפיזיותרפיה ודוחות. בלי ניהול משתמשים.',
+  physiotherapist: 'עבודה שוטפת: כיסאות, שיוכים, מטופלים והדפסה, פניות לפיזיותרפיה ודוחות. בלי ניהול משתמשים.',
   physio_manager: 'הכול, כולל הוצאת כיסא משימוש, בקשות לכיסאות, דוחות וניהול משתמשים.',
   management: 'פניות לפיזיותרפיה, הוספת כיסאות, דוחות, משתמשים והגדרות מוסד. רואה את הבקשות לכיסאות חדשים.',
   senior_management: 'צפייה בלבד: לוח בקרה ודוחות, בלי פרטי מטופלים ובלי פעולות.',

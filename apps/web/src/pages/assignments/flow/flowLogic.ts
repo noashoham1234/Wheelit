@@ -11,7 +11,7 @@ export interface FlowChair {
   assetCode: string;
   modelName: string;
   seatSizeLabel: string;
-  /** "פנוי · מחסן פיזיותרפיה" / "אצל … · מחלקת …". */
+  /** "מחסן פיזיותרפיה" (a free chair – 2026-12-22, without "פנוי") / "אצל … · מחלקת …". */
   where: string;
   /** Whose chair it is now; null = free (in a storage room). */
   holder: { id: string; displayName: string; departmentName: string; active: boolean } | null;
@@ -50,7 +50,7 @@ export function toFlowChair(c: WheelchairListItem): FlowChair {
     assetCode: c.assetCode,
     modelName: c.modelName,
     seatSizeLabel: c.seatSizeLabel,
-    where: c.patient ? `אצל ${c.patient.displayName} · מחלקת ${c.patient.departmentName}` : `פנוי · ${c.location?.name ?? 'מחסן'}`,
+    where: c.patient ? `אצל ${c.patient.displayName} · מחלקת ${c.patient.departmentName}` : (c.location?.name ?? 'מחסן'),
     holder: c.patient ? { id: c.patient.id, displayName: c.patient.displayName, departmentName: c.patient.departmentName, active: c.patient.active } : null,
   };
 }
@@ -123,20 +123,20 @@ export function reviewOf(p0: FlowPatient, links: readonly FlowLink[], oldPlan: O
     const beforeCode = i === 0 ? (oldChair?.assetCode ?? null) : links[i - 1]!.chair.assetCode;
     labels.push(
       beforeCode
-        ? `להעביר את מדבקת השם של ${l.patient.displayName} מ-${beforeCode} ל-${l.chair.assetCode}.`
-        : `לתלות על ${l.chair.assetCode} את מדבקת השם של ${l.patient.displayName}.`,
+        ? `להעביר את כרטיס השם של ${l.patient.displayName} מ-${beforeCode} ל-${l.chair.assetCode}.`
+        : `לתלות על ${l.chair.assetCode} את כרטיס השם של ${l.patient.displayName}.`,
     );
   });
   const last = links.at(-1);
   if (last?.chair.holder && last.chair.id !== oldChair?.id && !links.some((l) => l.patient.id === last.chair.holder!.id)) {
     const h = last.chair.holder;
     rows.push({ key: `w-${h.id}`, who: h.displayName, before: chairText(last.chair), after: h.active ? 'בלי כיסא – מחכה לכיסא' : 'בלי כיסא', afterKind: 'none' });
-    labels.push(`להוריד מ-${last.chair.assetCode} את מדבקת השם של ${h.displayName}.`);
+    labels.push(`להוריד מ-${last.chair.assetCode} את כרטיס השם של ${h.displayName}.`);
   }
   if (oldChair && oldText && oldPlan && !links.some((l) => l.chair.id === oldChair.id)) {
     if (oldPlan.kind === 'patient') {
       rows.push({ key: `p-${oldPlan.patient.id}`, who: oldPlan.patient.displayName, before: null, after: oldText, afterKind: 'chair' });
-      labels.push(`להוריד מ-${oldChair.assetCode} את מדבקת השם של ${p0.displayName}, ולתלות במקומה את המדבקה של ${oldPlan.patient.displayName}.`);
+      labels.push(`להוריד מ-${oldChair.assetCode} את כרטיס השם של ${p0.displayName}, ולתלות במקומו את הכרטיס של ${oldPlan.patient.displayName}.`);
     } else {
       rows.push({
         key: `c-${oldChair.id}`,
@@ -183,7 +183,7 @@ export function flowChairOfDetail(detail: {
     assetCode: detail.wheelchair.assetCode,
     modelName: detail.model?.name ?? '',
     seatSizeLabel: detail.seatSize ? formatSeatSize(detail.seatSize) : '',
-    where: holder ? `אצל ${holder.patientDisplayName} · מחלקת ${holder.patientDepartmentName}` : `פנוי · ${detail.location?.name ?? 'מחסן'}`,
+    where: holder ? `אצל ${holder.patientDisplayName} · מחלקת ${holder.patientDepartmentName}` : (detail.location?.name ?? 'מחסן'),
     holder: holder ? { id: holder.patientId, displayName: holder.patientDisplayName, departmentName: holder.patientDepartmentName, active: !holder.patientLeft } : null,
   };
 }

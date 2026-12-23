@@ -24,13 +24,13 @@ function toggle(set: ReadonlySet<string>, id: string, on: boolean): Set<string> 
 }
 
 /**
- * "מדבקות שם" (after the 4R review): the patients in the institution as a list with
+ * "כרטיסי שם" (after the 4R review): the patients in the institution as a list with
  * checkboxes – click a patient to choose them. The departments are buttons above the list
  * (no browser drop-down, which went off the screen), "כל המחלקות" first; a search by name.
  * The print bar appears at the bottom once someone is chosen.
  */
 function PickPatients({ onDone, onManual }: { onDone: (ids: string[]) => void; onManual: ManualAdd }) {
-  // "מדבקה ידנית" opens right here (2026-12-08): "ביטול" stays on this list with the choice kept; adding
+  // "כרטיס ידני" opens right here (2026-12-08): "ביטול" stays on this list with the choice kept; adding
   // a label goes to printing together with the patients chosen so far.
   const [manualOpen, setManualOpen] = useState(false);
   const catalogs = useCatalogs();
@@ -57,7 +57,7 @@ function PickPatients({ onDone, onManual }: { onDone: (ids: string[]) => void; o
     <>
       <button type="button" className={buttonClass('secondary')} onClick={() => setManualOpen(true)} data-manual-start>
         <PenLine aria-hidden="true" className="size-5" />
-        מדבקה ידנית
+        כרטיס ידני
       </button>
       {manualOpen ? <ManualLabelDialog onAdd={(label) => onManual(label, [...selected])} onClose={() => setManualOpen(false)} /> : null}
       <section className={`${cardClass} space-y-4 p-4 sm:p-6`} aria-label="בחירת מטופלים">
@@ -187,7 +187,7 @@ function StartButton({ icon, title, hint, chosen, onClick }: { icon: ReactNode; 
 }
 
 /**
- * The start of "הדפסת מדבקות" (4R-f, 2026-12-02): two buttons – "מדבקות שם" (patients) or
+ * The start of "הדפסה" (4R-f, 2026-12-02): two buttons – "כרטיסי שם" (patients) or
  * "ברקודים לכיסאות" (chairs). The choice goes into the address (?patients=… / ?chairs=…) and
  * the print screen takes over.
  * Computer (after the 4R review, 2026-12-03): the list opens right under the two buttons on the
@@ -201,7 +201,7 @@ export function LabelsStart({
 }: {
   onPatients: (ids: string[]) => void;
   onChairs: (ids: string[]) => void;
-  /** "מדבקה ידנית": a label typed by hand, printed with the patients chosen so far. */
+  /** "כרטיס ידני": a label typed by hand, printed with the patients chosen so far. */
   onManual: ManualAdd;
 }) {
   const phone = useIsPhone();
@@ -210,7 +210,7 @@ export function LabelsStart({
     <div className="grid gap-4 sm:grid-cols-2" data-labels-start>
       <StartButton
         icon={<UserRound aria-hidden="true" className="size-9 shrink-0 text-teal-700" />}
-        title="מדבקות שם"
+        title="כרטיסי שם"
         hint="בוחרים מחלקה ומטופלים"
         chosen={phone ? undefined : mode === 'names'}
         onClick={() => setMode('names')}
@@ -246,7 +246,7 @@ export function LabelsStart({
       </button>
       <h2 className="flex items-center gap-2 pb-2 text-xl font-bold text-navy-950 sm:pb-0">
         {mode === 'names' ? <UserRound aria-hidden="true" className="size-6 text-teal-700" /> : <Accessibility aria-hidden="true" className="size-6 text-teal-700" />}
-        {mode === 'names' ? 'מדבקות שם' : 'ברקודים לכיסאות'}
+        {mode === 'names' ? 'כרטיסי שם' : 'ברקודים לכיסאות'}
       </h2>
       {mode === 'names' ? (
         <PickPatients onDone={onPatients} onManual={onManual} />

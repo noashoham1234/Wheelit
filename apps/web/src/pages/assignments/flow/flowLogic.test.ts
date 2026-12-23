@@ -43,7 +43,7 @@ describe('the flow – "לבדוק לפני ששומרים"', () => {
   it('a first assignment: one row, hang the label', () => {
     const { rows, labels } = reviewOf(p1, [{ patient: p1, chair: chair('WC-31', 'TIS', '45X40') }], null);
     expect(rows).toEqual([{ key: 'p-p1', who: 'לוי משה', before: null, after: 'WC-31 · TIS 45X40', afterKind: 'chair' }]);
-    expect(labels).toEqual(['לתלות על WC-31 את מדבקת השם של לוי משה.']);
+    expect(labels).toEqual(['לתלות על WC-31 את כרטיס השם של לוי משה.']);
   });
 
   it('a replacement – the old chair to storage (needs repair)', () => {
@@ -52,7 +52,7 @@ describe('the flow – "לבדוק לפני ששומרים"', () => {
       ['כהן דנה', 'WC-9 · TIS 45X40', 'WC-31 · TIS 45X40'],
       ['WC-9 · TIS 45X40', null, 'מחסן מבואה · בתיקון'],
     ]);
-    expect(labels).toEqual(['להעביר את מדבקת השם של כהן דנה מ-WC-9 ל-WC-31.']);
+    expect(labels).toEqual(['להעביר את כרטיס השם של כהן דנה מ-WC-9 ל-WC-31.']);
   });
 
   it("someone else's chair, they wait; and the old chair to another patient", () => {
@@ -64,9 +64,9 @@ describe('the flow – "לבדוק לפני ששומרים"', () => {
       ['לוי משה', null, 'WC-9 · TIS 45X40'],
     ]);
     expect(labels).toEqual([
-      'להעביר את מדבקת השם של כהן דנה מ-WC-9 ל-WC-5.',
-      'להוריד מ-WC-5 את מדבקת השם של מזרחי רון.',
-      'להוריד מ-WC-9 את מדבקת השם של כהן דנה, ולתלות במקומה את המדבקה של לוי משה.',
+      'להעביר את כרטיס השם של כהן דנה מ-WC-9 ל-WC-5.',
+      'להוריד מ-WC-5 את כרטיס השם של מזרחי רון.',
+      'להוריד מ-WC-9 את כרטיס השם של כהן דנה, ולתלות במקומו את הכרטיס של לוי משה.',
     ]);
   });
 

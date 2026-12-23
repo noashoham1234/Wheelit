@@ -17,7 +17,7 @@ export type ToastKind = 'success' | 'error' | 'info';
 export interface ToastOptions {
   /** A second line in the same message (e.g. the name-label reminder after "הכיסא שויך"). */
   details?: string;
-  /** One action inside the message: a small link ("המדבקה אבדה?") or a button ("הדפסת מדבקת שם"). */
+  /** One action inside the message: a small link ("הכרטיס אבד?") or a button ("הדפסת כרטיס שם"). */
   action?: ToastAction;
   /** How long a success / info message stays (default 5 s). Errors stay until closed. */
   durationMs?: number;

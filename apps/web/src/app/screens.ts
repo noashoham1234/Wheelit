@@ -33,7 +33,7 @@ export const SCREENS = {
   addChairs: { path: '/wheelchairs/add', label: 'הוספת כיסאות', icon: PackagePlus },
   dashboard: { path: '/dashboard', label: 'לוח בקרה', icon: LayoutDashboard },
   scan: { path: '/scan', label: 'סריקת ברקוד', icon: ScanLine },
-  labels: { path: '/labels', label: 'הדפסת מדבקות', icon: Printer },
+  labels: { path: '/labels', label: 'הדפסה', icon: Printer },
   requests: { path: '/requests', label: 'בקשות לכיסאות', icon: ClipboardPlus },
   physioRequests: { path: '/physio-requests', label: 'פניות לפיזיותרפיה', icon: MessageSquareText },
   accessories: { path: '/admin/accessories', label: 'ציוד נלווה', icon: Package },

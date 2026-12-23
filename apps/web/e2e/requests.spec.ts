@@ -116,13 +116,14 @@ test('request → "נשלחה בקשה לכיסא" → matching chair → bell �
   // 3. "שיוך ל…" opens the confirmation with this chair and this patient; the request is mentioned, never marked (2026-12-08).
   await note.getByRole('button', { name: `שיוך ל${patient.displayName}` }).click();
   const assign = flowDialog(page);
-  await expect(assign.locator('[data-flow-review]')).toContainText(chair.assetCode);
+  // The chair is chosen; a first chair saves in one step (2026-12-22).
+  await expect(assign.locator('[data-flow-save]')).toHaveText(`שיוך ${chair.assetCode}`);
   await expect(assign).toContainText(patient.displayName);
   await expect(assign.locator('[data-request-note]')).toContainText('למטופל/ת יש בקשה לכיסא');
   await expect(assign.getByRole('checkbox')).toHaveCount(0);
   await expect(assign.getByText('הדגם או המידה של הכיסא שנבחר שונים מהבקשה')).toHaveCount(0);
-  await assign.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(page.getByTestId('toasts')).toContainText(`${chair.assetCode} שויך ל`, { timeout: 10_000 });
+  await assign.locator('[data-flow-save]').click();
+  await expect(page.getByRole('dialog', { name: `${chair.assetCode} שויך ל${patient.displayName}` })).toBeVisible({ timeout: 10_000 });
 
   await page.goto(`/patients/${patient.id}`);
   await expect(page.locator('[data-request-row]').first()).toContainText('פתוחה');
@@ -137,9 +138,9 @@ test('"לא מצאת? לשלוח בקשה לכיסא" in the assignment flow ope
   await page.goto(`/patients/${patient.id}`);
   await page.getByRole('button', { name: 'שיוך כיסא' }).click();
   const picker = flowDialog(page);
-  // "הבא" without a chair: the error is shown and scrolled to.
-  await picker.locator('[data-flow-next]').click();
-  await expect(picker.getByText('יש לבחור כיסא')).toBeVisible();
+  // Without a chair the button says so and waits (2026-12-22).
+  await expect(picker.locator('[data-modal-footer] button').last()).toHaveText('בחרו כיסא');
+  await expect(picker.locator('[data-modal-footer] button').last()).toBeDisabled();
   await picker.getByRole('button', { name: 'לא מצאת? לשלוח בקשה לכיסא' }).click();
   const request = page.getByRole('dialog', { name: 'איזה כיסא צריך?' });
   await choose(request, 'דגם', 'כורסת דיאליזה');
@@ -184,7 +185,7 @@ test('the assignment flow shows chairs matching the request first ("הכי מת�
   }
   const picker = flowDialog(page);
   // The open request wins over "מתאים ל…": its model + size are the target.
-  await expect(picker.locator('[data-flow-target]')).toHaveText(`לפי הבקשה: כורסת דיאליזה ${sizeOf(testInfo).label}`);
+  await expect(picker.locator('[data-flow-target]')).toHaveText(`לפי הבקשה: כורסת דיאליזה · ${sizeOf(testInfo).label}`);
   const first = picker.locator('[data-flow-chair]').first();
   await expect(first.locator('[data-flow-badge="best"]')).toHaveText('הכי מתאים');
   await expect(picker.locator(`[data-flow-chair="${chair.assetCode}"] [data-flow-badge]`)).toHaveCount(1);
@@ -259,9 +260,9 @@ test('the full flow (2026-12-17): new request → the manager bell → a new cha
   await expect(arrived).toContainText(patient.displayName);
   await arrived.getByRole('button', { name: `שיוך ל${patient.displayName}` }).click();
   const assign = flowDialog(physioPage);
-  await expect(assign.locator('[data-flow-review]')).toContainText(code);
-  await assign.getByRole('button', { name: 'שמירה', exact: true }).click();
-  await expect(physioPage.getByTestId('toasts')).toContainText(`${code} שויך ל`, { timeout: 20_000 });
+  await expect(assign.locator('[data-flow-save]')).toHaveText(`שיוך ${code}`);
+  await assign.locator('[data-flow-save]').click();
+  await expect(physioPage.getByRole('dialog', { name: new RegExp(`^${code} שויך ל`) })).toBeVisible({ timeout: 20_000 });
   await other.close();
 });
 
