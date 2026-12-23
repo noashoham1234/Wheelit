@@ -43,7 +43,7 @@ const catalog = async () => ({
 const bell = async (agent: typeof physio) => (await agent.get('/notifications')).body as NotificationsResponse;
 const ofKind = (r: NotificationsResponse, kind: AppNotification['kind']) => r.items.filter((n) => n.kind === kind);
 
-/** `urgent` = urgency 9 (counted as "דחופה"); otherwise the default 5. */
+/** `urgent` = urgency 9 (counted as "דחופה"); otherwise the default 3 ("רגיל"). */
 async function request(agent: typeof physio, patientId: string, urgent: boolean | number = false) {
   const { model, size } = await catalog();
   const urgency = typeof urgent === 'number' ? urgent : urgent ? 9 : undefined;
@@ -76,10 +76,10 @@ describe('chair requests (waiting list)', () => {
     expect(((await physio.get('/chair-requests')).body as ChairRequestView[]).map((r) => r.id)).toEqual([a.id, c.id]);
     expect(((await manager.get('/chair-requests')).body as ChairRequestView[]).map((r) => r.id)).toEqual([b.id, a.id, c.id]);
     expect(((await board.get('/chair-requests')).body as ChairRequestView[]).length).toBe(3);
-    expect(a).toMatchObject({ status: 'open', modelName: 'TIS', seatSizeLabel: '45X45', urgency: 5, answered: false, note: 'צריך משענת גבוהה', requestedBy: { fullName: 'physio' } });
+    expect(a).toMatchObject({ status: 'open', modelName: 'TIS', seatSizeLabel: '45X45', urgency: 3, answered: false, note: 'צריך משענת גבוהה', requestedBy: { fullName: 'physio' } });
   });
 
-  it('urgency 1–10 (default 5): sorted by urgency, then oldest; out of range refused; "דחופה" from 8', async () => {
+  it('urgency 1–10 (default 3 = "רגיל"): sorted by urgency, then oldest; out of range refused; "דחופה" from 5 (דחוף + דחוף מאוד)', async () => {
     const { model, size } = await catalog();
     const low = await request(physio, (await newPatient()).id, 2);
     const eight = await request(physio, (await newPatient()).id, 8);
@@ -87,7 +87,9 @@ describe('chair requests (waiting list)', () => {
     const seven = await request(physio, (await newPatient()).id, 7);
     expect(((await manager.get('/chair-requests')).body as ChairRequestView[]).map((r) => r.urgency)).toEqual([10, 8, 7, 2]);
     expect([low.urgency, eight.urgency, ten.urgency, seven.urgency]).toEqual([2, 8, 10, 7]);
-    expect((await manager.get('/dashboard')).body).toMatchObject({ openRequests: 4, urgentRequests: 2 });
+    expect((await manager.get('/dashboard')).body).toMatchObject({ openRequests: 4, urgentRequests: 3 });
+    const plain = await request(physio, (await newPatient()).id);
+    expect(plain.urgency).toBe(3);
     for (const urgency of [0, 11, 5.5]) {
       const res = await physio.post('/chair-requests', { patientId: (await newPatient()).id, modelId: model.id, seatSizeId: size.id, urgency });
       expect(res.status).toBe(400);
@@ -100,7 +102,7 @@ describe('chair requests (waiting list)', () => {
     const r1 = await request(physio, p1.id);
     const r2 = await request(physio, p2.id);
     const patients = async () => (await physio.get('/patients')).body as Array<{ id: string; activeRequest: { id: string; answered: boolean; status: string; urgency: number } | null }>;
-    expect((await patients()).find((p) => p.id === p1.id)!.activeRequest).toMatchObject({ id: r1.id, answered: false, status: 'open', urgency: 5 });
+    expect((await patients()).find((p) => p.id === p1.id)!.activeRequest).toMatchObject({ id: r1.id, answered: false, status: 'open', urgency: 3 });
     // An old "הוזמן" request is still shown as it is.
     await makeOrdered(r1.id);
     expect((await patients()).find((p) => p.id === p1.id)!.activeRequest).toMatchObject({ answered: true, status: 'ordered' });

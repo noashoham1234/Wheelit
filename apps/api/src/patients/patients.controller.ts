@@ -51,7 +51,7 @@ export class PatientsController {
     return this.patients.detail(id, view === '1' ? auth.userId : null);
   }
 
-  /** "מי צפה בדף" (6d): only the physio manager and management. */
+  /** "מי צפה בדף" (6d): only the physio manager (2026-12-23). */
   @RequirePermission('patients.views')
   @Get(':id/views')
   views(@Param('id') id: string): Promise<PatientViews> {

@@ -199,7 +199,10 @@ test('at the patient: "פנייה פתוחה" until handled, and "היסטורי
   await loginViaApi(page, ADMIN);
   await page.goto(`/patients/${patient.id}`);
   await expect(page.locator('[data-physio-open-tag]')).toContainText('פנייה פתוחה · בקשה');
-  const history = page.locator('section[data-physio-history]');
+  // A closed card with the number (2026-12-23).
+  const history = page.locator('[data-physio-history]');
+  await expect(history.locator('[data-fold-count]')).toHaveText('(1)');
+  await history.locator('summary').click();
   await expect(history.locator('[data-physio-request]')).toHaveCount(1);
   await history.locator('[data-physio-finish]').click();
   await page.getByRole('dialog', { name: `טופל – ${patient.displayName}` }).locator('[data-physio-done-save]').click();

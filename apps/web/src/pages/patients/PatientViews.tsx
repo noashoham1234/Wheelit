@@ -1,15 +1,14 @@
-import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { usePatientViews } from '../../api/assignments.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { ErrorState, LoadingState } from '../../components/States.tsx';
-import { cardClass } from '../../components/ui.ts';
+import { Fold } from '../../components/Fold.tsx';
 import { roleLabels } from '../../i18n/he.ts';
 import { formatDateTime } from '../../lib/format.ts';
 
 /**
  * "מי צפה בדף" (Phase 6d, user decision 2026-12-13: in the patient page): who opened this page and
- * when – only for the physio manager and management (`patients.views`); nothing at all for others.
+ * when – only for the physio manager (`patients.views`, 2026-12-23); nothing at all for others.
  * Closed by default; the list is loaded when it is opened.
  */
 export function PatientViewsSection({ patientId }: { patientId: string }) {
@@ -18,12 +17,8 @@ export function PatientViewsSection({ patientId }: { patientId: string }) {
   const views = usePatientViews(patientId, allowed && open);
   if (!allowed) return null;
   return (
-    <details className={`${cardClass} group p-4 sm:p-6`} data-patient-views onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lg font-bold text-navy-950">
-        <Eye aria-hidden="true" className="size-5 text-teal-700" />
-        מי צפה בדף
-      </summary>
-      <div className="mt-3">
+    <Fold title="מי צפה בדף" testId="data-patient-views" onToggle={setOpen}>
+      <div>
         {!open ? null : views.isPending ? (
           <LoadingState label="טוען…" />
         ) : views.isError ? (
@@ -50,6 +45,6 @@ export function PatientViewsSection({ patientId }: { patientId: string }) {
           </>
         )}
       </div>
-    </details>
+    </Fold>
   );
 }

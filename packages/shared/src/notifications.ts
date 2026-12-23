@@ -119,7 +119,7 @@ export function notificationText(n: AppNotification): string {
         : 'כיסא מתאים התפנה';
     case 'new_chair_request':
       return n.request
-        ? `בקשה חדשה לכיסא: ${n.request.modelName} · ${n.request.seatSizeLabel} עבור ${n.request.patientDisplayName} · ${urgencyLabel(n.request.urgency)}${n.subject ? ` (${n.subject.fullName})` : ''}`
+        ? `בקשה חדשה לכיסא: ${n.request.modelName} · ${n.request.seatSizeLabel} עבור ${n.request.patientDisplayName} · דחיפות: ${urgencyLabel(n.request.urgency)}${n.subject ? ` (${n.subject.fullName})` : ''}`
         : 'בקשה חדשה לכיסא';
     case 'requested_chair_arrived':
       return n.request && n.chair

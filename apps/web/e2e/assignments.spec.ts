@@ -132,6 +132,10 @@ test('patient page: assign a chair in ONE step, then return it for repair with t
   await expect(reminder).toContainText('להוריד את כרטיס השם.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('[data-chair-band="none"]')).toHaveText('אין כיסא');
+  // The chair history is a closed card with its number (2026-12-23).
+  const chairHistory = page.locator('[data-chair-history-fold]');
+  await expect(chairHistory.locator('[data-fold-count]')).toHaveText('(1)');
+  await chairHistory.locator('summary').click();
   await expect(page.getByText('הוחזר – צריך תיקון', { exact: false })).toBeVisible();
   await expect(page.getByText('לתיקון: הבלם השמאלי רופף')).toBeVisible();
 
@@ -147,6 +151,8 @@ test('patient page: assign a chair in ONE step, then return it for repair with t
   await page.goBack();
 
   // The first chair is in repair in that storage room, and cannot be assigned until it is fixed.
+  await expect(chairHistory.locator('[data-fold-count]')).toHaveText('(2)');
+  if ((await chairHistory.getAttribute('open')) === null) await chairHistory.locator('summary').click();
   await page.getByRole('link', { name: new RegExp(`^${chair.assetCode} ·`) }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(chair.assetCode);
   await expect(page.locator('[data-chair-where]')).toContainText(`מחסן מבואה`);
@@ -328,6 +334,9 @@ test('place pages: a department card opens its patients (and the board on a comp
   await page.goto('/locations');
   await page.getByRole('link', { name: 'מחסן מבואה', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'מחסן מבואה' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'הכיסאות במחסן' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /WC-\d+ – (פנוי – )?מחסן מבואה/ }).first()).toBeVisible();
+  // Compact rows in "פנויים (N)" / "בתיקון (N)" (2026-12-23): "WC-3 · model · size", no place line.
+  await expect(page.getByRole('heading', { name: 'הכיסאות במחסן' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^פנויים \(\d+\)$/ })).toBeVisible();
+  await expect(page.locator('[data-storage-chair]').first()).toHaveText(/^WC-\d+ · .+ · \d+X\d+/);
+  await expect(page.locator('[data-storage-chair]').first()).not.toContainText('מחסן מבואה');
 });

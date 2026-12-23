@@ -3,7 +3,7 @@ import { ADMIN, BOARD, loginViaApi, PHYSIO } from './fixtures.ts';
 
 /**
  * Phase 6d (user decision 2026-12-13): "מי צפה בדף" in the patient page – who opened it and when,
- * only for the physio manager and management; a physiotherapist does not see the section at all.
+ * only for the physio manager (2026-12-23); a physiotherapist and management do not see the section at all.
  */
 async function aPatientId(page: import('@playwright/test').Page): Promise<string> {
   const login = await page.request.post('/api/v1/auth/login', {
@@ -15,7 +15,7 @@ async function aPatientId(page: import('@playwright/test').Page): Promise<string
   return patients[5]!.id;
 }
 
-test('a physiotherapist opens the page; the physio manager and management see it in "מי צפה בדף"', async ({ page }) => {
+test('a physiotherapist opens the page; only the physio manager sees it in "מי צפה בדף"', async ({ page }) => {
   const id = await aPatientId(page);
 
   await loginViaApi(page, PHYSIO);
@@ -23,7 +23,12 @@ test('a physiotherapist opens the page; the physio manager and management see it
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('[data-patient-views]')).toHaveCount(0);
 
-  for (const user of [ADMIN, BOARD]) {
+  await loginViaApi(page, BOARD);
+  await page.goto(`/patients/${id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('[data-patient-views]')).toHaveCount(0);
+
+  for (const user of [ADMIN]) {
     await loginViaApi(page, user);
     await page.goto(`/patients/${id}`);
     const section = page.locator('[data-patient-views]');

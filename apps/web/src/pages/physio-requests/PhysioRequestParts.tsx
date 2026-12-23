@@ -18,11 +18,12 @@ import { usePatients } from '../../api/patients.ts';
 import { useChangePhysioRequest, usePhysioRequest, usePhysioRequests, useSendPhysioRequest } from '../../api/physioRequests.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { Field } from '../../components/Field.tsx';
+import { Fold } from '../../components/Fold.tsx';
 import { Modal, ModalBody, ModalFooter, modalFormClass } from '../../components/Modal.tsx';
 import { SearchField } from '../../components/SearchField.tsx';
 import { LoadingState } from '../../components/States.tsx';
 import { useToast } from '../../components/toast-context.ts';
-import { buttonClass, cardClass, inputClass } from '../../components/ui.ts';
+import { buttonClass, inputClass } from '../../components/ui.ts';
 import { focusFirstError } from '../../lib/focusError.ts';
 import { formatDate, formatDateTime } from '../../lib/format.ts';
 import { Progress } from '../assignments/flow/Progress.tsx';
@@ -489,23 +490,24 @@ export function PatientPhysioHistory({ patientId, folded = false }: { patientId:
       </details>
     );
   }
+  // The patient page (2026-12-23): a closed card with the number – "היסטוריית פניות (2)" / "(אין)".
   return (
-    <section className={`${cardClass} p-4 sm:p-6`} data-physio-history>
-      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-navy-950">
-        <MessageSquareText aria-hidden="true" className="size-5 text-teal-700" />
-        היסטוריית פניות
-      </h2>
+    <Fold
+      title="היסטוריית פניות"
+      count={requests.isPending ? null : list.length}
+      testId="data-physio-history"
+    >
       {requests.isPending ? (
         <LoadingState label="טוען…" />
       ) : list.length === 0 ? (
         <p className="text-navy-600">אין פניות.</p>
       ) : (
-        <ul className="-mx-4 divide-y divide-navy-100 sm:-mx-6">
+        <ul className="-mx-4 divide-y divide-navy-100 sm:-mx-5">
           {list.map((r) => (
             <PhysioRequestRow key={r.id} request={r} showPatient={false} />
           ))}
         </ul>
       )}
-    </section>
+    </Fold>
   );
 }

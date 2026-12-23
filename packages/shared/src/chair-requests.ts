@@ -4,8 +4,8 @@ import { noteField } from './assignments.ts';
 /**
  * Chair requests – the waiting list (Phase 4d, decided 2026-11-25):
  * a physiotherapist asks for a chair of a model + seat size for a patient,
- * with an urgency from 1 (not urgent) to 10 (very urgent; since 2026-12-01 –
- * before it was "דחוף" yes / no). States: "פתוחה" → "התקבל" (when a chair is added and the
+ * with an urgency (stored 1–10; since 2026-12-23 chosen as רגיל / דחוף / דחוף מאוד – see
+ * URGENCY_LEVELS). States: "פתוחה" → "התקבל" (when a chair is added and the
  * request is chosen for it, or by hand), or "בוטלה". "הוזמן" was removed on 2026-12-17: old
  * requests in that state stay as they are and are treated like open ones, but nothing moves into it.
  * A physiotherapist sees only their own requests; the physio manager sees all (most urgent first,
@@ -14,19 +14,31 @@ import { noteField } from './assignments.ts';
 
 export const URGENCY_MIN = 1;
 export const URGENCY_MAX = 10;
-export const URGENCY_DEFAULT = 5;
-/** A request is counted as "דחופה" (dashboard, group counts) from this urgency up. */
-export const URGENT_FROM = 8;
+
+/**
+ * Three levels (user, 2026-12-23): the form offers רגיל / דחוף / דחוף מאוד and stores 3 / 6 / 9 in the
+ * existing number column (sorting by the number is unchanged). Older requests (1–10) are shown by
+ * range: 1–4 רגיל, 5–7 דחוף, 8–10 דחוף מאוד.
+ */
+export const URGENCY_LEVELS = ['normal', 'urgent', 'very_urgent'] as const;
+export type UrgencyLevel = (typeof URGENCY_LEVELS)[number];
+export const URGENCY_LEVEL_LABELS: Record<UrgencyLevel, string> = { normal: 'רגיל', urgent: 'דחוף', very_urgent: 'דחוף מאוד' };
+/** The number stored for each level. */
+export const URGENCY_LEVEL_VALUES: Record<UrgencyLevel, number> = { normal: 3, urgent: 6, very_urgent: 9 };
+export const URGENCY_DEFAULT = URGENCY_LEVEL_VALUES.normal;
+export const urgencyLevel = (urgency: number): UrgencyLevel => (urgency >= 8 ? 'very_urgent' : urgency >= 5 ? 'urgent' : 'normal');
+/** A request is counted as "דחופה" (dashboards, group counts) from this number up = דחוף and דחוף מאוד. */
+export const URGENT_FROM = 5;
 export const isUrgent = (urgency: number): boolean => urgency >= URGENT_FROM;
 
-/** "דחיפות 8" */
-export const urgencyLabel = (urgency: number): string => `דחיפות ${urgency}`;
+/** "רגיל" / "דחוף" / "דחוף מאוד" */
+export const urgencyLabel = (urgency: number): string => URGENCY_LEVEL_LABELS[urgencyLevel(urgency)];
 
 export const urgencyField = z
-  .number({ error: 'יש לבחור דחיפות מ-1 עד 10' })
-  .int({ error: 'יש לבחור דחיפות מ-1 עד 10' })
-  .min(URGENCY_MIN, { error: 'יש לבחור דחיפות מ-1 עד 10' })
-  .max(URGENCY_MAX, { error: 'יש לבחור דחיפות מ-1 עד 10' })
+  .number({ error: 'יש לבחור דחיפות' })
+  .int({ error: 'יש לבחור דחיפות' })
+  .min(URGENCY_MIN, { error: 'יש לבחור דחיפות' })
+  .max(URGENCY_MAX, { error: 'יש לבחור דחיפות' })
   .default(URGENCY_DEFAULT);
 
 export const CHAIR_REQUEST_STATUSES = ['open', 'ordered', 'received', 'cancelled'] as const;

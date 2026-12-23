@@ -15,7 +15,7 @@ export function usePatient(id: string | undefined, options: { page?: boolean } =
   });
 }
 
-/** "מי צפה בדף" (6d): only for the physio manager and management (`patients.views`). */
+/** "מי צפה בדף" (6d): only for the physio manager (`patients.views`, 2026-12-23). */
 export function usePatientViews(id: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['patients', 'views', id ?? ''],

@@ -1,5 +1,4 @@
 import { fitLabel } from '@galgalook/shared';
-import { History, ClipboardList } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useBackParent } from '../../app/BackButton.tsx';
@@ -14,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader.tsx';
 import { PlaceDot } from '../../components/PlaceColor.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { cardClass } from '../../components/ui.ts';
+import { Fold } from '../../components/Fold.tsx';
 import { formatDate } from '../../lib/format.ts';
 import { AssignmentNotes } from '../assignments/history.tsx';
 import { PresenceTag } from './PresenceTag.tsx';
@@ -22,11 +22,11 @@ import { NewLabelOffer } from './PatientDialog.tsx';
 import { useCanOfferNameLabel } from '../assignments/useCanOfferNameLabel.ts';
 import { ChairArea, PatientActions } from './PatientActions.tsx';
 
-function Section({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+/** A small card with a quiet title ("פרטים", "הכיסא"), like the patient window. */
+function Card({ title, id, children, testId }: { title: string; id: string; children: ReactNode; testId?: string }) {
   return (
-    <section className={`${cardClass} p-4 sm:p-6`}>
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-navy-950">
-        {icon}
+    <section className={`${cardClass} p-4 sm:p-5`} aria-labelledby={id} {...(testId ? { [testId]: '' } : {})}>
+      <h2 id={id} className="mb-2 text-sm font-semibold text-navy-600">
         {title}
       </h2>
       {children}
@@ -35,8 +35,10 @@ function Section({ title, icon, children }: { title: string; icon?: ReactNode; c
 }
 
 /**
- * "דף מטופל/ת" (Phase 4a): the chair now, the chair history and the actions –
- * assign, return, replace, name label (computers). Works on phones too.
+ * "דף מטופל/ת" (Phase 4a; simplified 2026-12-23): under the name the department; ONE card "פרטים" (ציוד נלווה,
+ * מתאים ל…) like the patient window, the card "הכיסא" (the same chair area) and the actions on the patient; the
+ * histories ("היסטוריית כיסאות", "בקשות לכיסא" when any, "היסטוריית פניות", "מי צפה בדף" – the physio manager only)
+ * are closed cards with their number. A computer: two columns (the histories on the left); a phone: one column.
  */
 export function PatientDetailPage() {
   const { id } = useParams();
@@ -88,46 +90,45 @@ export function PatientDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-1">
-          <Section title="ציוד נלווה">
-            {p.accessories.length === 0 ? (
-              <p className="text-navy-700">ללא</p>
-            ) : (
-              <ul className="flex flex-wrap gap-1.5" data-patient-accessories>
-                {p.accessories.map((a) => (
-                  <li key={a.id} className="rounded-full bg-navy-50 px-2.5 py-0.5 text-sm ring-1 ring-navy-100">
-                    {a.name}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-          <Section title="מתאים ל…">
-            <p className="text-navy-800" data-patient-fit-line>
-              {fitLabel(p.fit) ?? 'לא נקבע'}
-            </p>
-          </Section>
+      <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2" data-patient-columns>
+        <div className="space-y-3">
+          <Card title="פרטים" id="patient-facts" testId="data-patient-details">
+            <dl className="divide-y divide-navy-100">
+              <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2 py-1.5">
+                <dt className="font-medium text-navy-700">ציוד נלווה</dt>
+                <dd className="text-navy-950">
+                  {p.accessories.length === 0 ? (
+                    'ללא'
+                  ) : (
+                    <ul className="flex flex-wrap gap-1.5" data-patient-accessories>
+                      {p.accessories.map((a) => (
+                        <li key={a.id} className="rounded-full bg-navy-50 px-2.5 py-0.5 text-sm ring-1 ring-navy-100">
+                          {a.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] items-start gap-2 py-1.5">
+                <dt className="font-medium text-navy-700">מתאים ל…</dt>
+                <dd className="text-navy-950" data-patient-fit-line>
+                  {fitLabel(p.fit) ?? 'לא נקבע'}
+                </dd>
+              </div>
+            </dl>
+          </Card>
           {/* 2026-12-22: the same chair area and list as the patient window. */}
-          <Section title="הכיסא הנוכחי">
+          <Card title="הכיסא" id="patient-chair">
             <ChairArea p={p} open={setOpen} close={close} />
-          </Section>
-          <Section title="פעולות">
+          </Card>
+          <section className={`${cardClass} p-2 sm:p-3`} aria-label="פעולות">
             <PatientActions p={p} open={setOpen} close={close} onMovedWithChair={setMoved} />
-          </Section>
+          </section>
         </div>
 
-        <div className="space-y-6 lg:col-span-2">
-          {requests.data && requests.data.length > 0 ? (
-            <Section title="בקשות לכיסא" icon={<ClipboardList aria-hidden="true" className="size-5 text-teal-700" />}>
-              <ul className="-mx-4 divide-y divide-navy-100">
-                {requests.data.map((r) => (
-                  <RequestRow key={r.id} request={r} showPatient={false} />
-                ))}
-              </ul>
-            </Section>
-          ) : null}
-          <Section title="היסטוריית כיסאות" icon={<History aria-hidden="true" className="size-5 text-teal-700" />}>
+        <div className="space-y-3" data-patient-folds>
+          <Fold title="היסטוריית כיסאות" count={p.assignments.length} testId="data-chair-history-fold">
             {p.assignments.length === 0 ? (
               <p className="text-navy-600">למטופל/ת לא היה כיסא עד עכשיו.</p>
             ) : (
@@ -149,7 +150,16 @@ export function PatientDetailPage() {
                 ))}
               </ul>
             )}
-          </Section>
+          </Fold>
+          {requests.data && requests.data.length > 0 ? (
+            <Fold title="בקשות לכיסא" count={requests.data.length} testId="data-patient-requests">
+              <ul className="-mx-4 divide-y divide-navy-100 sm:-mx-5">
+                {requests.data.map((r) => (
+                  <RequestRow key={r.id} request={r} showPatient={false} />
+                ))}
+              </ul>
+            </Fold>
+          ) : null}
           <PatientPhysioHistory patientId={p.id} />
           <PatientViewsSection patientId={p.id} />
         </div>

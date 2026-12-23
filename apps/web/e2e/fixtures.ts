@@ -119,3 +119,29 @@ export function choiceField(scope: Page | Locator, label: string | RegExp, optio
 export function chosen(scope: Page | Locator, label: string, options: { exact?: boolean } = {}) {
   return choiceField(scope, label, options).locator('option:checked, [role="radio"][aria-checked="true"], :scope[data-app-select="sheet"] > span').first();
 }
+
+/**
+ * A computed color as [r, g, b] (Tailwind 4 gives oklch, so the browser's canvas turns it into sRGB). `prop` is a CSS
+ * property such as 'background-color' or 'color'.
+ */
+export async function rgbOf(locator: Locator, prop = 'background-color'): Promise<number[]> {
+  return locator.evaluate((el, p) => {
+    const c = document.createElement('canvas').getContext('2d')!;
+    c.fillStyle = getComputedStyle(el).getPropertyValue(p);
+    c.fillRect(0, 0, 1, 1);
+    return Array.from(c.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }, prop);
+}
+
+/** WCAG contrast of two sRGB colors. */
+export function contrast(a: number[], b: number[]): number {
+  const lum = (rgb: number[]) => {
+    const [r, g, bl] = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}

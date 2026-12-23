@@ -1,4 +1,4 @@
-import { placeInkOnWhite, placeTextColor } from '@galgalook/shared';
+import { placeInkOnWhite, placeTextColor, type WheelchairListItem } from '@galgalook/shared';
 import { ChevronLeft, Pencil, Power, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
@@ -6,10 +6,10 @@ import { useWheelchairList } from '../../api/hooks.ts';
 import { usePlaces } from '../../api/patients.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { ActionMenu } from '../../components/ActionMenu.tsx';
-import { ChairTitle } from '../../components/ChairTitle.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { StatusBadge } from '../../components/StatusBadge.tsx';
 import { cardClass } from '../../components/ui.ts';
+import { storageFacts } from '../../lib/placeFacts.ts';
 import { DepartmentBoard } from '../assignments/DepartmentBoard.tsx';
 import { PatientDialog } from '../patients/PatientDialog.tsx';
 import { MyDepartmentStarButton } from './MyDepartmentStar.tsx';
@@ -90,41 +90,50 @@ function PlaceBanner({ place, facts, action, menu, star }: { place: PlaceHeader;
 const chairsLabel = (n: number) => (n === 1 ? 'כיסא אחד' : `${n} כיסאות`);
 const patientsLabel = (n: number) => (n === 1 ? 'מטופל/ת אחד/ת' : `${n} מטופלים`);
 
-/** A storage room: the chairs kept there (unassigned, also in repair). */
+/** One chair of a storage room: "WC-3 · כס״ג רגיל · 55X40" (the code bold); no place line – they are all here. */
+function StorageChairRow({ chair }: { chair: WheelchairListItem }) {
+  return (
+    <li>
+      <Link to={`/wheelchairs/${chair.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2.5 hover:bg-navy-50" data-storage-chair={chair.assetCode}>
+        <span className="min-w-0 flex-1 text-navy-950 [overflow-wrap:normal]" data-chair-line>
+          <span className="ltr-nums font-bold">{chair.assetCode}</span> · {chair.modelName} ·{' '}
+          <span className="ltr-nums whitespace-nowrap">{chair.seatSizeLabel}</span>
+        </span>
+        {chair.status === 'in_repair' ? <StatusBadge status="in_repair" /> : null}
+        <ChevronLeft aria-hidden="true" className="size-5 shrink-0 text-navy-400" />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * A storage room's chairs (2026-12-23): compact rows in two groups – "פנויים (N)" and "בתיקון (N)" (a group with no chairs
+ * is not shown).
+ */
 function StorageChairs({ locationId }: { locationId: string }) {
   const chairs = useWheelchairList({ locationId, pageSize: 100 });
+  if (chairs.isPending) return <LoadingState label="טוען כיסאות…" />;
+  if (chairs.isError) return <ErrorState onRetry={() => void chairs.refetch()} />;
+  if (chairs.data.items.length === 0) return <EmptyState title="אין כיסאות במחסן" />;
+  const groups = [
+    { key: 'available', title: 'פנויים', items: chairs.data.items.filter((c) => c.status !== 'in_repair') },
+    { key: 'in_repair', title: 'בתיקון', items: chairs.data.items.filter((c) => c.status === 'in_repair') },
+  ].filter((g) => g.items.length > 0);
   return (
-    <section className={cardClass} aria-labelledby="place-chairs">
-      <h2 id="place-chairs" className="border-b border-navy-100 px-4 py-3 text-lg font-bold text-navy-950">
-        הכיסאות במחסן
-      </h2>
-      {chairs.isPending ? (
-        <LoadingState label="טוען כיסאות…" />
-      ) : chairs.isError ? (
-        <ErrorState onRetry={() => void chairs.refetch()} />
-      ) : chairs.data.items.length === 0 ? (
-        <EmptyState title="אין כיסאות במחסן" />
-      ) : (
-        <ul className="divide-y divide-navy-100">
-          {chairs.data.items.map((c) => (
-            <li key={c.id}>
-              <Link to={`/wheelchairs/${c.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-navy-50">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-navy-950">
-                    <ChairTitle chair={c} />
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2 text-navy-700">
-                    {c.modelName} · <span className="ltr-nums">{c.seatSizeLabel}</span>
-                    <StatusBadge status={c.status} />
-                  </span>
-                </span>
-                <ChevronLeft aria-hidden="true" className="size-5 shrink-0 text-navy-400" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <section key={g.key} aria-labelledby={`storage-${g.key}`} data-storage-group={g.key}>
+          <h2 id={`storage-${g.key}`} className="mb-1.5 text-base font-bold text-navy-800">
+            {g.title} <span className="font-normal text-navy-600">({g.items.length})</span>
+          </h2>
+          <ul className={`${cardClass} divide-y divide-navy-100 overflow-hidden`}>
+            {g.items.map((c) => (
+              <StorageChairRow key={c.id} chair={c} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -187,7 +196,7 @@ export function PlacePage() {
   if (!s) return <><EmptyState title="המקום לא נמצא" /></>;
   return (
     <>
-      <PlaceBanner place={{ ...s, locationId: s.id }} facts={[chairsLabel(s.chairs)]} menu={placeMenu('storage', s)} />
+      <PlaceBanner place={{ ...s, locationId: s.id }} facts={storageFacts(s.available, s.inRepair)} menu={placeMenu('storage', s)} />
       <StorageChairs locationId={s.id} />
       {editDialog}
     </>

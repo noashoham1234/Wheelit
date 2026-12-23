@@ -53,7 +53,7 @@ export function AttentionList({ data }: { data: DashboardSummary }) {
     {
       key: 'urgent',
       count: data.urgentRequests,
-      text: canManageRequests ? (data.urgentRequests === 1 ? 'בקשה דחופה לכיסא (8 ומעלה)' : 'בקשות דחופות לכיסא (8 ומעלה)') : 'בקשות דחופות שלך (8 ומעלה)',
+      text: canManageRequests ? (data.urgentRequests === 1 ? 'בקשה דחופה לכיסא' : 'בקשות דחופות לכיסא') : 'בקשות דחופות שלך',
       to: canManageRequests ? '/requests' : undefined,
     },
     {

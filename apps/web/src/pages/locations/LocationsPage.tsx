@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePlaces } from '../../api/patients.ts';
 import { useCan } from '../../auth/useCan.ts';
+import { storageFacts } from '../../lib/placeFacts.ts';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { MyDepartmentsToggle } from '../../components/MyDepartmentsToggle.tsx';
 import { useMyDepartments } from '../../lib/myDepartments.ts';
@@ -87,7 +88,6 @@ function PlaceRow({
 
 const chairsWord = (n: number) => (n === 1 ? 'כיסא אחד' : `${n} כיסאות`);
 const patientsWord = (n: number) => (n === 1 ? 'מטופל/ת אחד/ת' : `${n} מטופלים`);
-const freeWord = (n: number) => (n === 0 ? 'אין כיסאות פנויים' : n === 1 ? 'כיסא פנוי אחד' : `${n} כיסאות פנויים`);
 
 /**
  * "מחלקות" – the main screen (2026-12-02; compact rows since 2026-12-22): the departments (a physiotherapist's
@@ -196,7 +196,7 @@ export function LocationsPage() {
                   floor={s.floor}
                   color={s.color}
                   active={s.active}
-                  facts={[freeWord(s.available), ...(s.inRepair > 0 ? [`${s.inRepair} בתיקון`] : [])]}
+                  facts={storageFacts(s.available, s.inRepair)}
                 />
               ))}
             </ul>

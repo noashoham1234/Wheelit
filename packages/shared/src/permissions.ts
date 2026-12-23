@@ -11,7 +11,7 @@ export const PERMISSIONS = {
   /** Add / edit users, roles, reset passwords, deactivate, log users out everywhere. */
   'users.manage': ['physio_manager', 'management'],
   /** Phase 6d: who opened a patient's page ("מי צפה בדף" on the patient page). */
-  'patients.views': ['physio_manager', 'management'],
+  'patients.views': ['physio_manager'],
   /** "פניות לפיזיותרפיה" (2026-12-14): management sends; physiotherapy moves the steps. Viewing needs only a login (a physiotherapist sees the starred departments). */
   'physioRequests.send': ['management'],
   'physioRequests.handle': ['physiotherapist', 'physio_manager'],

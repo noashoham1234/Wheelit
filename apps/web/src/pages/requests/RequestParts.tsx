@@ -4,9 +4,12 @@ import {
   formatSeatSize,
   REQUEST_STATUS_LABELS,
   URGENCY_DEFAULT,
-  URGENCY_MAX,
-  URGENCY_MIN,
+  URGENCY_LEVEL_LABELS,
+  URGENCY_LEVEL_VALUES,
+  URGENCY_LEVELS,
   urgencyLabel,
+  urgencyLevel,
+  type UrgencyLevel,
   type ChairRequestStatus,
   type ChangeRequestStatusInput,
   type ChairRequestView,
@@ -49,48 +52,57 @@ export function RequestStatusTag({ status }: { status: ChairRequestStatus }) {
   );
 }
 
-/** Stronger color the higher the urgency (always with the number as text). */
-function urgencyStyle(urgency: number): string {
-  if (urgency >= 10) return 'bg-red-700 text-white ring-red-800 font-bold';
-  if (urgency >= 8) return 'bg-red-100 text-red-900 ring-red-300 font-bold';
-  if (urgency >= 6) return 'bg-amber-100 text-amber-950 ring-amber-300 font-semibold';
-  if (urgency >= 4) return 'bg-amber-50 text-amber-900 ring-amber-200 font-medium';
-  return 'bg-slate-100 text-slate-700 ring-slate-300 font-medium';
-}
+/** The tag of each level (always with the word as text). */
+const URGENCY_TAG_STYLE: Record<UrgencyLevel, string> = {
+  normal: 'bg-slate-100 text-slate-700 ring-slate-300 font-medium',
+  urgent: 'bg-orange-100 text-orange-900 ring-orange-300 font-semibold',
+  very_urgent: 'bg-red-100 text-red-900 ring-red-300 font-bold',
+};
 
-/** "דחיפות 8" – urgency 1 (not urgent) … 10 (very urgent). */
+/** "רגיל" / "דחוף" / "דחוף מאוד" – old requests (1–10) by range. */
 export function UrgencyTag({ urgency }: { urgency: number }) {
+  const level = urgencyLevel(urgency);
   return (
-    <span data-urgency={urgency} className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm whitespace-nowrap ring-1 ring-inset ${urgencyStyle(urgency)}`}>
+    <span
+      data-urgency={level}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm whitespace-nowrap ring-1 ring-inset ${URGENCY_TAG_STYLE[level]}`}
+    >
+      <span className="sr-only">דחיפות: </span>
       {urgencyLabel(urgency)}
     </span>
   );
 }
 
-/** Urgency 1–10 as ten big radio buttons ("1 = לא דחוף", "10 = דחוף מאוד"); default 5. */
+/** The chosen button of each level (white text, contrast ≥ 4.5:1). */
+const URGENCY_CHOSEN_STYLE: Record<UrgencyLevel, string> = {
+  normal: 'border-teal-700 bg-teal-700 text-white',
+  urgent: 'border-orange-700 bg-orange-700 text-white',
+  very_urgent: 'border-red-700 bg-red-700 text-white',
+};
+
+/** Three equal buttons רגיל (default) · דחוף · דחוף מאוד – stored as 3 / 6 / 9 (2026-12-23). */
 function UrgencyPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const values = Array.from({ length: URGENCY_MAX - URGENCY_MIN + 1 }, (_, i) => URGENCY_MIN + i);
+  const chosen = urgencyLevel(value);
   return (
-    <fieldset>
-      <legend className="mb-1 font-medium text-navy-900">דחיפות</legend>
-      <p className="mb-2 text-sm text-navy-600">1 = לא דחוף, 10 = דחוף מאוד</p>
-      <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
-        {values.map((n) => (
+    <fieldset data-urgency-picker>
+      <legend className="mb-1.5 font-medium text-navy-900">דחיפות</legend>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="דחיפות">
+        {URGENCY_LEVELS.map((level) => (
           <label
-            key={n}
-            className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 text-lg font-bold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
-              value === n ? 'border-teal-700 bg-teal-700 text-white' : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+            key={level}
+            data-urgency-option={level}
+            className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 px-1 text-base font-semibold whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-600 ${
+              chosen === level ? URGENCY_CHOSEN_STYLE[level] : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
             }`}
           >
             <input
               type="radio"
               name="request-urgency"
               className="absolute inset-0 cursor-pointer opacity-0"
-              checked={value === n}
-              onChange={() => onChange(n)}
-              aria-label={n === URGENCY_MIN ? `${n} – לא דחוף` : n === URGENCY_MAX ? `${n} – דחוף מאוד` : String(n)}
+              checked={chosen === level}
+              onChange={() => onChange(URGENCY_LEVEL_VALUES[level])}
             />
-            {n}
+            {URGENCY_LEVEL_LABELS[level]}
           </label>
         ))}
       </div>
@@ -100,7 +112,7 @@ function UrgencyPicker({ value, onChange }: { value: number; onChange: (v: numbe
 
 /**
  * "בקשה לכיסא" in two steps (2026-12-01): 1. the patient (skipped when known – patient
- * page, or the assign dialog); 2. model, size, urgency 1–10 and a note. Model and size
+ * page, or the assign dialog); 2. model, size, urgency (רגיל / דחוף / דחוף מאוד) and a reason. Model and size
  * may come filled in (from the filters of the chair picker). The server refuses a patient
  * who left or one with an active request.
  */
@@ -211,7 +223,7 @@ export function RequestDialog({
               {select(ids.size, 'מידה', seatSizeId, setSeatSizeId, (catalogs.data?.seatSizes ?? []).map((s) => [s.id, formatSeatSize(s)]), 'בחרו מידה')}
             </div>
             <UrgencyPicker value={urgency} onChange={setUrgency} />
-            <NoteField label="הערה" hint="הסיבה מוצגת גם להנהלה – בלי שמות ובלי מידע רפואי." value={note} onChange={setNote} />
+            <NoteField label="סיבה" hint="הסיבה מוצגת גם להנהלה – בלי שמות ובלי מידע רפואי." value={note} onChange={setNote} />
             <DialogAlert message={error} />
           </ModalBody>
           <ModalFooter>
@@ -341,7 +353,7 @@ export function RequestRow({ request: r, showPatient = true, highlight = false }
             </>
           ) : null}
         </p>
-        {r.note ? <p className="text-navy-800">הערה: {r.note}</p> : null}
+        {r.note ? <p className="text-navy-800">סיבה: {r.note}</p> : null}
         {active && r.matchingAvailable > 0 ? (
           <Link
             to={`/wheelchairs?status=available&model=${r.modelId}&size=${r.seatSizeId}`}
@@ -388,7 +400,7 @@ export function RequestSentTag({
         type="button"
         data-request-sent
         onClick={() => setOpen(true)}
-        aria-label={`נשלחה בקשה לכיסא: ${request.modelName} ${request.seatSizeLabel}, ${urgencyLabel(request.urgency)} – פרטי הבקשה`}
+        aria-label={`נשלחה בקשה לכיסא: ${request.modelName} ${request.seatSizeLabel}, דחיפות: ${urgencyLabel(request.urgency)} – פרטי הבקשה`}
         className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-2 border-sky-300 bg-sky-50 px-3 py-1.5 text-start text-sky-950 hover:bg-sky-100"
       >
         <Send aria-hidden="true" className="size-4 shrink-0" />
@@ -450,7 +462,7 @@ function RequestDetailsDialog({
             · <span className="ltr-nums">{formatDate(r.createdAt)}</span>
           </span>
         </p>
-        {r.note ? <p className="text-navy-800">הערה: {r.note}</p> : null}
+        {r.note ? <p className="text-navy-800">סיבה: {r.note}</p> : null}
         <p className="rounded-lg bg-navy-50 p-3 text-navy-800">עוד אין תגובה לבקשה. אפשר לשייך כיסא בכל זאת, או לבטל את הבקשה.</p>
       </ModalBody>
       <ModalFooter>

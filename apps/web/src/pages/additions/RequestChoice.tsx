@@ -61,7 +61,7 @@ export function RequestChoice({
                 <span className="min-w-0 font-medium">
                   {r.patientName} · מחלקת {r.departmentName}
                   <span className="block text-sm font-normal text-navy-700">
-                    מחכה {daysText(daysSince(r.createdAt))} · {urgencyLabel(r.urgency)}
+                    מחכה {daysText(daysSince(r.createdAt))} · דחיפות: {urgencyLabel(r.urgency)}
                     {r.note ? ` · ${r.note}` : ''}
                   </span>
                 </span>

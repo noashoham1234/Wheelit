@@ -40,7 +40,7 @@ describe('6d – "מי צפה בדף" (who opened a patient page)', () => {
     expect(await prisma.patientView.count()).toBe(2);
   });
 
-  it('the physio manager and management see the list (newest first, name + role + time); a physiotherapist does not', async () => {
+  it('only the physio manager sees the list (newest first, name + role + time; 2026-12-23); a physiotherapist and management do not', async () => {
     const physio = await loginAs(app, prisma, 'פיזיו צופה', 'physiotherapist');
     const manager = await loginAs(app, prisma, 'מנהלת צופה', 'physio_manager');
     const board = await loginAs(app, prisma, 'הנהלה צופה', 'management');
@@ -48,18 +48,17 @@ describe('6d – "מי צפה בדף" (who opened a patient page)', () => {
     await prisma.patientView.updateMany({ data: { viewedAt: new Date(Date.now() - 60_000) } });
     await manager.get(`/patients/${patientId}?view=1`);
 
-    for (const reader of [manager, board]) {
-      const res = await reader.get(`/patients/${patientId}/views`);
-      expect(res.status).toBe(200);
-      const views = res.body as PatientViews;
-      expect(views.total).toBe(2);
-      expect(views.items.map((v) => [v.userName, v.role])).toEqual([
-        ['מנהלת צופה', 'physio_manager'],
-        ['פיזיו צופה', 'physiotherapist'],
-      ]);
-      expect(Date.parse(views.items[0]!.viewedAt)).toBeGreaterThan(Date.parse(views.items[1]!.viewedAt));
-    }
+    const res = await manager.get(`/patients/${patientId}/views`);
+    expect(res.status).toBe(200);
+    const views = res.body as PatientViews;
+    expect(views.total).toBe(2);
+    expect(views.items.map((v) => [v.userName, v.role])).toEqual([
+      ['מנהלת צופה', 'physio_manager'],
+      ['פיזיו צופה', 'physiotherapist'],
+    ]);
+    expect(Date.parse(views.items[0]!.viewedAt)).toBeGreaterThan(Date.parse(views.items[1]!.viewedAt));
     expect((await physio.get(`/patients/${patientId}/views`)).status).toBe(403);
+    expect((await board.get(`/patients/${patientId}/views`)).status).toBe(403);
     expect((await manager.get('/patients/00000000-0000-7000-8000-000000000000/views')).status).toBe(404);
   });
 

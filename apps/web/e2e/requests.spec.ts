@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ADMIN, BOARD, loginViaApi, phoneMenuButton, PHYSIO, flowDialog, choose } from './fixtures.ts';
+import { ADMIN, BOARD, loginViaApi, phoneMenuButton, PHYSIO, flowDialog, choose, rgbOf } from './fixtures.ts';
 
 /**
  * 4d – chair requests (waiting list) and the bell for every user.
@@ -81,25 +81,37 @@ test('request → "נשלחה בקשה לכיסא" → matching chair → bell �
   await page.goto(`/patients/${patient.id}`);
   await page.getByRole('button', { name: 'בקשה לכיסא' }).click();
   const dialog = page.getByRole('dialog', { name: 'איזה כיסא צריך?' });
-  // Urgency 1–10, default 5.
-  await expect(dialog.getByRole('radio', { name: '5', exact: true })).toBeChecked();
+  // Urgency in three levels, default "רגיל" (2026-12-23): three equal buttons in one row.
+  const levels = dialog.locator('[data-urgency-option]');
+  await expect(levels).toHaveText(['רגיל', 'דחוף', 'דחוף מאוד']);
+  await expect(dialog.getByRole('radio', { name: 'רגיל', exact: true })).toBeChecked();
+  const boxes = await levels.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) })));
+  expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+  expect(Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width))).toBeLessThanOrEqual(2);
+  expect(Math.max(...boxes.map((b) => b.height))).toBeLessThan(60);
   await dialog.getByRole('button', { name: 'שליחה', exact: true }).click();
   await expect(dialog.getByText('יש לבחור דגם')).toBeVisible();
   // The first field with an error gets the cursor.
   await expect(dialog.getByLabel('דגם')).toBeFocused();
   await choose(dialog, 'דגם', 'כורסת דיאליזה');
   await choose(dialog, 'מידה', sizeOf(testInfo).label);
-  await dialog.getByRole('radio', { name: '9', exact: true }).check({ force: true });
-  await dialog.getByLabel(/הערה/).fill('צריך עם משענות רגליים');
+  await dialog.getByRole('radio', { name: 'דחוף', exact: true }).check({ force: true });
+  await dialog.getByRole('radio', { name: 'דחוף מאוד', exact: true }).check({ force: true });
+  // Only the chosen level is colored (the colors and contrast: group5-screens.spec).
+  expect(await rgbOf(dialog.locator('[data-urgency-option="urgent"]'))).toEqual([255, 255, 255]);
+  expect(await rgbOf(dialog.locator('[data-urgency-option="very_urgent"]'))).not.toEqual([255, 255, 255]);
+  await expect(dialog.getByLabel(/הערה/)).toHaveCount(0);
+  await dialog.getByLabel(/סיבה/).fill('צריך עם משענות רגליים');
   await dialog.getByRole('button', { name: 'שליחה', exact: true }).click();
   await expect(page.getByTestId('toasts')).toContainText('הבקשה נשלחה.');
   const onPatient = page.locator('[data-request-row]').first();
-  await expect(onPatient).toContainText('דחיפות 9');
+  await expect(onPatient.locator('[data-urgency]')).toHaveText('דחיפות: דחוף מאוד');
+  await expect(onPatient).toContainText('סיבה: צריך עם משענות רגליים');
   await expect(onPatient).toContainText('פתוחה');
   // Nobody answered yet: the tag, and the band says so ("one door": the one button stays).
   const tag = page.locator('[data-request-sent]');
   await expect(tag).toContainText('נשלחה בקשה לכיסא');
-  await expect(tag).toContainText('דחיפות 9');
+  await expect(tag).toContainText('דחוף מאוד');
   await expect(page.locator('[data-chair-band="none"]')).toHaveText('אין כיסא · בקשה נשלחה');
 
   // 2. A matching chair is added → "כיסא מתאים התפנה" in the bell (nothing is assigned by itself).
@@ -110,7 +122,7 @@ test('request → "נשלחה בקשה לכיסא" → matching chair → bell �
   await expect(page.getByRole('button', { name: 'שיוך כיסא' })).toBeVisible();
   const bell = await openBell(page);
   const note = bell.getByRole('listitem').filter({ hasText: `כיסא מתאים התפנה: ${chair.assetCode}` });
-  await expect(note).toContainText(`לבקשה כורסת דיאליזה · ${sizeOf(testInfo).label} עבור ${patient.displayName} (דחיפות 9)`);
+  await expect(note).toContainText(`לבקשה כורסת דיאליזה · ${sizeOf(testInfo).label} עבור ${patient.displayName} (דחוף מאוד)`);
   await expect(note.getByRole('button', { name: 'לדף הכיסא' })).toBeVisible();
 
   // 3. "שיוך ל…" opens the confirmation with this chair and this patient; the request is mentioned, never marked (2026-12-08).
@@ -151,7 +163,7 @@ test('"+ בקשה לכיסא" (under the search) in the assignment flow opens th
   // The tag with model · size · urgency; opening it shows the request with "שיוך בכל זאת" / "ביטול הבקשה".
   const tag = page.locator('[data-request-sent]');
   await expect(tag).toContainText(`כורסת דיאליזה · ${sizeOf(testInfo).label}`);
-  await expect(tag).toContainText('דחיפות 5');
+  await expect(tag).toContainText('רגיל');
   await tag.click();
   const details = page.getByRole('dialog', { name: `הבקשה לכיסא עבור ${patient.displayName}` });
   await expect(details.getByRole('button', { name: 'שיוך בכל זאת' })).toBeVisible();
@@ -213,14 +225,14 @@ test('the full flow (2026-12-17): new request → the manager bell → a new cha
   await page.goto('/');
   const managerBell = await openBell(page);
   const newNotice = managerBell.getByRole('listitem').filter({ hasText: `בקשה חדשה לכיסא: כורסת דיאליזה · ${sizeOf(testInfo).label} עבור ${patient.displayName}` });
-  await expect(newNotice).toContainText('דחיפות 6');
+  await expect(newNotice).toContainText('דחיפות: דחוף');
   await newNotice.getByRole('button', { name: 'לבקשה' }).click();
   await expect(page).toHaveURL(/\/requests\?request=/);
   const group = page.getByRole('region', { name: `כורסת דיאליזה ${sizeOf(testInfo).label}` });
   const row = group.locator(`[data-request-row="${patient.displayName}"]`);
   await expect(row).toHaveAttribute('data-highlight', 'true');
   await expect(row).toContainText('ביקש/ה פיזיותרפיסט בדיקות');
-  await expect(row).toContainText('דחיפות 6');
+  await expect(row.locator('[data-urgency]')).toHaveText('דחיפות: דחוף');
   await row.getByRole('button', { name: `פעולות לבקשה של ${patient.displayName}` }).click();
   // "הוזמן" is gone (2026-12-17): only "התקבל" by hand and cancelling.
   await expect(page.locator('[data-action-menu]').getByRole('button')).toHaveText(['סימון "התקבל"', 'ביטול הבקשה']);

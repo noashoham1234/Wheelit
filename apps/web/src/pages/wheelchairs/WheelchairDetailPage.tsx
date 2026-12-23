@@ -1,6 +1,6 @@
 import { ageInYears, formatPlaceWithFloor, formatSeatSize } from '@galgalook/shared';
 import { RETIRE_ASSIGNED_MESSAGE } from '@galgalook/shared';
-import { Archive, ChevronDown, Pencil, Printer, QrCode } from 'lucide-react';
+import { Archive, Pencil, Printer, QrCode } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useWheelchair } from '../../api/hooks.ts';
@@ -19,6 +19,8 @@ import { LeftTag } from '../assignments/history.tsx';
 import { ChairQrSection } from './ChairQrSection.tsx';
 import { RetireDialog, RetiredNotice } from './RetireChair.tsx';
 import { ChairHistory } from './ChairHistory.tsx';
+import { chairHistoryCount } from '../../lib/chairHistoryCount.ts';
+import { Fold } from '../../components/Fold.tsx';
 import { ActionMenu, type ActionMenuItem } from '../../components/ActionMenu.tsx';
 import { Modal, ModalBody } from '../../components/Modal.tsx';
 
@@ -35,24 +37,12 @@ function Specs({ rows }: { rows: Array<[string, ReactNode]> }) {
   );
 }
 
-/** A <details> section that opens with an arrow pointing down (2026-12-22, was a ◄ marker). */
-function Fold({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
-  return (
-    <details className={`${cardClass} group p-4 sm:p-6`} {...{ [testId]: '' }}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-lg font-bold text-navy-950 [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-500 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
-  );
-}
-
 /**
  * The chair page – one layout on a computer and a phone (2026-12-22): the title "WC-31" with its state tag and, under it,
  * "דגם · מידה"; ⋮ by the title (עריכה, הדפסת ברקוד, ברקוד / החלפת ברקוד, הוצאה משימוש – each with its permission);
  * the card "איפה הכיסא" (the place with its color, "אצל [patient]") with the same buttons as the patient window; then
- * "פרטים נוספים" and "היסטוריה", which open on click.
+ * "פרטים נוספים" and "היסטוריה", which open on click, with their number in brackets. A computer (2026-12-23): two columns
+ * under the title – "איפה הכיסא" on the right, the two folds on the left; a phone: one column.
  */
 export function WheelchairDetailPage() {
   const { id } = useParams();
@@ -108,8 +98,8 @@ export function WheelchairDetailPage() {
   }
 
   return (
-    // The title and ⋮ as wide as the cards under them (⋮ by the title, not at the far edge of a wide screen).
-    <div className="max-w-2xl">
+    // The title and ⋮ as wide as the two columns under them (⋮ by the title, not at the far edge of a wide screen).
+    <div className="max-w-5xl">
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-2">
@@ -129,7 +119,7 @@ export function WheelchairDetailPage() {
       />
       <RetiredNotice chair={w} />
 
-      <div className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-2" data-chair-columns>
         <section className={`${cardClass} space-y-3 p-4 sm:p-6`} aria-labelledby="chair-where" data-chair-where>
           <h2 id="chair-where" className="text-sm font-semibold text-navy-600">
             איפה הכיסא
@@ -161,15 +151,16 @@ export function WheelchairDetailPage() {
           <ChairAssignmentActions detail={data} />
         </section>
 
-        {extraRows.length ? (
-          <Fold title="פרטים נוספים" testId="data-chair-details">
-            <Specs rows={extraRows} />
+        <div className="space-y-3" data-chair-folds>
+          {extraRows.length ? (
+            <Fold title="פרטים נוספים" testId="data-chair-details">
+              <Specs rows={extraRows} />
+            </Fold>
+          ) : null}
+          <Fold title="היסטוריה" count={chairHistoryCount(data)} testId="data-chair-history-section">
+            <ChairHistory detail={data} />
           </Fold>
-        ) : null}
-
-        <Fold title="היסטוריה" testId="data-chair-history-section">
-          <ChairHistory detail={data} />
-        </Fold>
+        </div>
       </div>
 
       {dialog === 'qr' ? (

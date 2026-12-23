@@ -102,7 +102,7 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
   await shot('department-page', true);
   await page.goto('/locations');
   await page.getByRole('link', { name: 'מחסן פיזיותרפיה', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'הכיסאות במחסן' })).toBeVisible();
+  await expect(page.locator('[data-storage-group]').first()).toBeVisible();
   await shot('storage-page', true);
 });
 
@@ -232,8 +232,8 @@ test('chair requests, the bell and the dashboard card', async ({ page }, testInf
   const dialog = page.getByRole('dialog');
   await choose(dialog, 'דגם', model.name);
   await choose(dialog, 'מידה', `${size.widthCm}X${size.depthCm}`);
-  await dialog.getByRole('radio', { name: '9', exact: true }).check({ force: true });
-  await dialog.getByLabel(/הערה/).fill('משענת ראש');
+  await dialog.getByRole('radio', { name: 'דחוף מאוד', exact: true }).check({ force: true });
+  await dialog.getByLabel(/סיבה/).fill('משענת ראש');
   await shot('new-request');
   await dialog.getByRole('button', { name: 'שליחה', exact: true }).click();
   await expect(dialog).toHaveCount(0);

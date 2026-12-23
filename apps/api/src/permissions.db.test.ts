@@ -235,7 +235,7 @@ const cases: Case[] = [
   // Management does not see "ספירת מלאי" at all (2026-12-15).
   { name: 'view stocktakes', allowed: EDITORS, run: (a) => a.get('/stocktakes') },
   // Phase 6d: who opened a patient page – physio manager + management only.
-  { name: 'see who opened a patient page', allowed: ADMINS, run: (a) => a.get(`/patients/${ids.patient}/views`) },
+  { name: 'see who opened a patient page', allowed: ['physio_manager'], run: (a) => a.get(`/patients/${ids.patient}/views`) },
   // "פניות לפיזיותרפיה" (2026-12-14): management sends, physiotherapy moves the steps, everyone views.
   { name: 'view physio requests', allowed: ALL, run: (a) => a.get('/physio-requests?tab=open') },
   { name: 'physio request statistics', allowed: ALL, run: (a) => a.get('/physio-requests/stats?year=2026&period=q1') },
