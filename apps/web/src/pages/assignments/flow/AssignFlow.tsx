@@ -4,17 +4,17 @@ import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ClipboardPlus,
   Clock,
+  Plus,
   Printer,
   ScanLine,
   Star,
   UserRound,
+  Users,
   Warehouse,
   Wrench,
 } from 'lucide-react';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { usePatient, useChainChairs } from '../../../api/assignments.ts';
 import { useCatalogs, useWheelchairList } from '../../../api/hooks.ts';
@@ -373,19 +373,6 @@ function ChairGroup({ title, chairs, selected, onSelect, badges }: { title?: str
   );
 }
 
-function Folded({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div data-flow-folded={testId}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center justify-between rounded-xl border-2 border-dashed border-navy-200 px-4 font-medium text-navy-900 hover:bg-navy-50">
-        {label}
-        <ChevronDown aria-hidden="true" className={`size-5 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? <div className="mt-2">{children}</div> : null}
-    </div>
-  );
-}
-
 function PickStep({
   p0,
   state,
@@ -423,6 +410,12 @@ function PickStep({
   const activeRequest = usePatientActiveRequest(forFirst ? p0.id : undefined);
   const [scanning, setScanning] = useState(false);
   const [scanProblem, setScanProblem] = useState<string | null>(null);
+  // "גם כיסאות אצל מטופלים" (2026-12-22): the chairs of other patients as the last group; switching it on scrolls to it.
+  const [showHeld, setShowHeld] = useState(false);
+  const heldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showHeld) heldRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showHeld]);
 
   const usedChairs = new Set(state.links.map((l) => l.chair.id));
   const usedPatients = new Set([...state.links.map((l) => l.patient.id), state.current.id]);
@@ -505,6 +498,36 @@ function PickStep({
             <ScanLine aria-hidden="true" className="size-5" />
           </button>
         </div>
+        {/* Two small buttons under the search (2026-12-22): the chairs of other patients, and "+ בקשה לכיסא" at the end. */}
+        {heldChairs.length || (forFirst && canRequest && !p0.activeRequest) ? (
+          <div className="flex items-center gap-2" data-flow-tools>
+            {heldChairs.length ? (
+              <button
+                type="button"
+                aria-pressed={showHeld}
+                onClick={() => setShowHeld(!showHeld)}
+                data-flow-show-held
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap max-sm:px-2 max-sm:text-[0.8rem] ${
+                  showHeld ? 'border-sky-500 bg-sky-50 text-sky-900' : 'border-navy-200 bg-white text-navy-900 hover:bg-navy-50'
+                }`}
+              >
+                <Users aria-hidden="true" className="size-4 shrink-0" />
+                גם כיסאות אצל מטופלים
+              </button>
+            ) : null}
+            {forFirst && canRequest && !p0.activeRequest ? (
+              <button
+                type="button"
+                onClick={onRequest}
+                data-flow-request
+                className="ms-auto inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-3 text-sm font-semibold whitespace-nowrap text-teal-900 hover:bg-teal-100 max-sm:px-2 max-sm:text-[0.8rem]"
+              >
+                <Plus aria-hidden="true" className="size-4 shrink-0" />
+                בקשה לכיסא
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {scanProblem ? (
           <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
             {scanProblem}
@@ -554,23 +577,18 @@ function PickStep({
             ) : (
               <ChairGroup title="כיסאות פנויים" chairs={ranked.rest} selected={picked} onSelect={setPicked} />
             )}
-            {heldChairs.length ? (
-              <Folded label="להראות גם כיסאות שנמצאים אצל מטופלים אחרים" testId="held">
+            {showHeld && heldChairs.length ? (
+              <div ref={heldRef} className="scroll-mt-2" data-flow-held>
                 <ChairGroup
+                  title="אצל מטופלים אחרים"
                   chairs={[...heldChairs.filter((c) => fitsTarget(c, target)), ...heldChairs.filter((c) => !fitsTarget(c, target))]}
                   selected={picked}
                   onSelect={setPicked}
                 />
-              </Folded>
+              </div>
             ) : null}
           </>
         )}
-        {forFirst && canRequest && !p0.activeRequest ? (
-          <button type="button" className="inline-flex min-h-12 items-center gap-2 font-medium text-teal-800 underline underline-offset-2" onClick={onRequest}>
-            <ClipboardPlus aria-hidden="true" className="size-5" />
-            לא מצאת? לשלוח בקשה לכיסא
-          </button>
-        ) : null}
       </ModalBody>
       <Footer backLabel={backLabel} onBack={onBack}>
         {/* "בחרו כיסא" (disabled) → "שיוך WC-9" (saves) or "הבא". */}

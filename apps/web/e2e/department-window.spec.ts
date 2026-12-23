@@ -278,6 +278,32 @@ test('the assignment flow (2026-12-22): a first chair in one step with the name-
   await expect(flow.locator('[data-flow-chair]').first()).toBeVisible();
   await expect(flow.getByRole('searchbox', { name: 'חיפוש כיסא' })).toHaveAttribute('placeholder', 'חיפוש קוד או דגם');
   await expect(flow.getByRole('button', { name: 'סריקת ברקוד' })).toHaveCount(testInfo.project.name === 'desktop' ? 0 : 1);
+  // Two small buttons under the search (2026-12-22): "גם כיסאות אצל מטופלים" and, at the end, "+ בקשה לכיסא" – one row,
+  // each on one line; no folded bar or link at the bottom any more.
+  const tools = flow.locator('[data-flow-tools]');
+  const showHeld = tools.getByRole('button', { name: 'גם כיסאות אצל מטופלים' });
+  const ask = tools.getByRole('button', { name: 'בקשה לכיסא', exact: true });
+  await expect(showHeld).toHaveAttribute('aria-pressed', 'false');
+  const [h, r] = [(await showHeld.boundingBox())!, (await ask.boundingBox())!];
+  expect(Math.abs(h.y - r.y)).toBeLessThanOrEqual(2);
+  expect(h.x).toBeGreaterThan(r.x);
+  expect(Math.abs(h.height - r.height)).toBeLessThanOrEqual(1);
+  await expectOneLineButtons(page, '[data-flow-tools]');
+  await expect(flow.getByText('להראות גם כיסאות שנמצאים אצל מטופלים אחרים')).toHaveCount(0);
+  await expect(flow.getByText(/לא מצאת\?/)).toHaveCount(0);
+  await expect(flow.locator('[data-flow-held]')).toHaveCount(0);
+  // On: the chairs of other patients as the last group, scrolled into view.
+  await showHeld.click();
+  await expect(showHeld).toHaveAttribute('aria-pressed', 'true');
+  const heldGroup = flow.locator('[data-flow-held]');
+  await expect(heldGroup.getByRole('heading', { name: 'אצל מטופלים אחרים' })).toBeVisible();
+  await expect(heldGroup.getByRole('heading', { name: 'אצל מטופלים אחרים' })).toBeInViewport();
+  await expect(heldGroup.locator('[data-flow-chair-where]').first()).toHaveText(/^אצל .+ · מחלקת .+$/);
+  expect(await flow.locator('[data-flow-held] ~ *').count()).toBe(0);
+  expect(await axeDialog(page)).toEqual([]);
+  // Off again: back to the free chairs only.
+  await showHeld.click();
+  await expect(heldGroup).toHaveCount(0);
   await expectFooter(page, 'ביטול', 'בחרו כיסא');
   await flow.getByRole('searchbox', { name: 'חיפוש כיסא' }).fill(first.assetCode);
   const row = flow.locator(`[data-flow-chair="${first.assetCode}"]`);

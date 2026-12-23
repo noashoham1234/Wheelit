@@ -294,8 +294,10 @@ test('"one door" (2026-12-09): no WCAG 2.0 AA violations in the patient window, 
   if (await assign.count()) {
     await assign.click();
     const flow = page.getByRole('dialog');
-    await flow.locator('[data-flow-folded="held"] button').first().click();
-    const held = flow.locator('[data-flow-folded="held"] [data-flow-chair]').first();
+    // 2026-12-22: "גם כיסאות אצל מטופלים" under the search adds them as the last group.
+    await flow.locator('[data-flow-show-held]').click();
+    await expect(flow.locator('[data-flow-show-held]')).toHaveAttribute('aria-pressed', 'true');
+    const held = flow.locator('[data-flow-held] [data-flow-chair]').first();
     if (await held.count()) {
       await held.click();
       await flow.locator('[data-flow-next]').click();

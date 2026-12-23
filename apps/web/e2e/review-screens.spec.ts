@@ -61,11 +61,8 @@ test('assignment screens and dialogs', async ({ page }, testInfo) => {
 
   // Replace (pick, old chair, done) and return (fields, error, done).
   await page.locator('[data-chair-action="replace"]').click();
-  await expect(open(page).locator('[data-flow-chair], [data-flow-folded]').first()).toBeVisible();
+  await expect(open(page).locator('[data-flow-chair]').first()).toBeVisible();
   await shot('replace-pick');
-  // Few exact matches: the rest of the free chairs are folded.
-  const rest = open(page).locator('[data-flow-folded="rest"] button');
-  if (await rest.count()) await rest.first().click();
   await open(page).locator('[data-flow-chair]').nth(pick).click();
   await open(page).locator('[data-flow-next]').click();
   await open(page).locator('[data-flow-choice="storage"]').click();

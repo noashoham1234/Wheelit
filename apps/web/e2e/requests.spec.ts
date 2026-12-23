@@ -129,7 +129,7 @@ test('request → "נשלחה בקשה לכיסא" → matching chair → bell �
   await expect(page.locator('[data-request-row]').first()).toContainText('פתוחה');
 });
 
-test('"לא מצאת? לשלוח בקשה לכיסא" in the assignment flow opens the request form; the tag can be opened and cancelled', async ({
+test('"+ בקשה לכיסא" (under the search) in the assignment flow opens the request form; the tag can be opened and cancelled', async ({
   page,
 }, testInfo) => {
   const server = await api(page, testInfo);
@@ -141,7 +141,7 @@ test('"לא מצאת? לשלוח בקשה לכיסא" in the assignment flow ope
   // Without a chair the button says so and waits (2026-12-22).
   await expect(picker.locator('[data-modal-footer] button').last()).toHaveText('בחרו כיסא');
   await expect(picker.locator('[data-modal-footer] button').last()).toBeDisabled();
-  await picker.getByRole('button', { name: 'לא מצאת? לשלוח בקשה לכיסא' }).click();
+  await picker.getByRole('button', { name: 'בקשה לכיסא', exact: true }).click();
   const request = page.getByRole('dialog', { name: 'איזה כיסא צריך?' });
   await choose(request, 'דגם', 'כורסת דיאליזה');
   await choose(request, 'מידה', sizeOf(testInfo).label);
