@@ -1,5 +1,5 @@
 import { USER_ROLES, type ManagedUser, type TemporaryPasswordResponse, type UserRole, formatMobilePhone } from '@galgalook/shared';
-import { KeyRound, MonitorOff, Pencil, Trash2, UserCheck, UserX } from 'lucide-react';
+import { KeyRound, MonitorOff, Pencil, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRefreshNotifications } from '../../api/notifications.ts';
@@ -7,7 +7,7 @@ import { useDeleteUser, useResetPassword, useRevokeSessions, useSetUserActive, u
 import { useAuth } from '../../auth/useAuth.ts';
 import { ActionMenu } from '../../components/ActionMenu.tsx';
 import { ConfirmDialog } from '../../components/Modal.tsx';
-import { HeaderAction, PageHeader } from '../../components/PageHeader.tsx';
+import { PageHeader } from '../../components/PageHeader.tsx';
 import { SearchField } from '../../components/SearchField.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
 import { useToast } from '../../components/toast-context.ts';
@@ -160,15 +160,25 @@ function UsersTab({ myId, adding, setAdding }: { myId: string; adding: boolean; 
 
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <SearchField id="user-search" label="חיפוש" placeholder="שם מלא" value={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
-        <div className="flex flex-col gap-1.5 sm:w-52">
-          <label htmlFor="user-role" className="font-medium text-navy-900">
+      {/* One toolbar (group 7, 2026-12-23): the search, "תפקיד" and "סטטוס" without visible titles (labels for screen
+          readers) and the dark "הוספת משתמש" at the end. A phone: the search + "הוספה" in one row, the two filters under them. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-users-tools>
+        <SearchField
+          id="user-search"
+          label="חיפוש לפי שם"
+          hideLabel
+          placeholder="חיפוש לפי שם"
+          value={filters.q}
+          onChange={(q) => setFilters((f) => ({ ...f, q }))}
+          className="flex min-w-0 flex-1 flex-col"
+        />
+        <div className="order-3 flex w-full gap-2 sm:order-2 sm:w-auto" data-users-filters>
+          <label htmlFor="user-role" className="sr-only">
             תפקיד
           </label>
           <select
             id="user-role"
-            className={inputClass}
+            className={`${inputClass} min-w-0 flex-1 sm:w-48 sm:flex-none`}
             value={filters.role ?? ''}
             onChange={(e) => setFilters((f) => ({ ...f, role: (e.target.value || undefined) as UserRole | undefined }))}
           >
@@ -179,22 +189,27 @@ function UsersTab({ myId, adding, setAdding }: { myId: string; adding: boolean; 
               </option>
             ))}
           </select>
-        </div>
-        <div className="flex flex-col gap-1.5 sm:w-72">
-          <label htmlFor="user-status" className="font-medium text-navy-900">
+          <label htmlFor="user-status" className="sr-only">
             סטטוס
           </label>
           <select
             id="user-status"
-            className={inputClass}
+            className={`${inputClass} min-w-0 flex-1 sm:w-36 sm:flex-none`}
             value={filters.status}
             onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as UserFilters['status'] }))}
           >
             <option value="active">פעילים</option>
-            <option value="inactive">מושבתים</option>
+            <option value="inactive">לא פעילים</option>
             <option value="all">הכול</option>
           </select>
         </div>
+        <button type="button" className={buttonClass('primary', 'order-2 shrink-0 whitespace-nowrap sm:order-3')} onClick={() => setAdding(true)} data-users-add>
+          <UserPlus aria-hidden="true" className="size-5" />
+          <span className="sm:hidden" aria-hidden="true">
+            הוספה
+          </span>
+          <span className="max-sm:sr-only">הוספת משתמש</span>
+        </button>
       </div>
 
       <section className={cardClass} aria-label="רשימת משתמשים" aria-busy={users.isFetching}>
@@ -207,36 +222,34 @@ function UsersTab({ myId, adding, setAdding }: { myId: string; adding: boolean; 
         ) : (
           <ul className="divide-y divide-navy-100">
             {users.data.map((user) => (
-              <li key={user.id} className="flex items-start gap-3 px-4 py-4">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-lg font-semibold text-navy-950">
-                    {user.fullName}
-                    {user.id === myId ? <span className="ms-2 text-sm font-normal text-navy-500">(את/ה)</span> : null}
+              // A compact row (group 7): "[name] · [role]", under it small and grey the last login and the phone; tags only for
+              // "סיסמה זמנית" and "לא פעיל/ה".
+              <li key={user.id} className="flex items-center gap-3 px-4 py-2.5" data-user-row={user.fullName}>
+                <div className="min-w-0 flex-1 leading-snug">
+                  <p className="text-navy-950" data-user-line>
+                    <span className="font-semibold">{user.fullName}</span>
+                    {user.id === myId ? <span className="text-sm text-navy-600"> (את/ה)</span> : null} · {roleLabels[user.role]}
                   </p>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-navy-700">
-                    <span className="font-medium">{roleLabels[user.role]}</span>
+                  <p className="text-sm text-navy-600" data-user-facts>
+                    {user.lastLoginAt ? (
+                      <>
+                        כניסה אחרונה: <span className="ltr-nums">{formatDateTime(user.lastLoginAt)}</span>
+                      </>
+                    ) : (
+                      'עדיין לא נכנס/ה'
+                    )}
                     {user.mobilePhone ? (
-                      <span>
-                        <span className="text-navy-500">טלפון נייד: </span>
-                        <span className="ltr-nums">{formatMobilePhone(user.mobilePhone)}</span>
-                      </span>
+                      <>
+                        {' · '}
+                        <span className="ltr-nums whitespace-nowrap">{formatMobilePhone(user.mobilePhone)}</span>
+                      </>
                     ) : null}
                   </p>
-                  <p className="flex flex-wrap items-center gap-2">
-                    {user.active ? <Badge tone="green">פעיל/ה</Badge> : <Badge tone="grey">מושבת/ת</Badge>}
-                    {user.mustChangePassword ? <Badge tone="amber">סיסמה זמנית</Badge> : null}
-                    {user.locked ? <Badge tone="red">נעול/ה זמנית</Badge> : null}
-                    <span className="text-sm text-navy-600">
-                      {user.lastLoginAt ? (
-                        <>
-                          כניסה אחרונה: <span className="ltr-nums">{formatDateTime(user.lastLoginAt)}</span>
-                        </>
-                      ) : (
-                        'עדיין לא נכנס/ה'
-                      )}
-                    </span>
-                  </p>
                 </div>
+                <span className="flex shrink-0 flex-wrap justify-end gap-1" data-user-tags>
+                  {user.mustChangePassword ? <Badge tone="amber">סיסמה זמנית</Badge> : null}
+                  {user.active ? null : <Badge tone="grey">לא פעיל/ה</Badge>}
+                </span>
                 <ActionMenu label={`פעולות עבור ${user.fullName}`} items={actionsFor(user)} />
               </li>
             ))}
@@ -347,18 +360,7 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader
-        title={SCREENS.users.label}
-        mainAction={
-          <HeaderAction
-            label="הוספת משתמש"
-            onClick={() => {
-              setTab('users');
-              setAdding(true);
-            }}
-          />
-        }
-      />
+      <PageHeader title={SCREENS.users.label} />
       <div role="tablist" aria-label="ניהול משתמשים" className="mb-5 flex gap-2 border-b border-navy-100">
         {tabs.map((t, index) => (
           <button

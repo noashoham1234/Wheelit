@@ -14,12 +14,13 @@ import { safeNextPath } from './safeNextPath.ts';
 import { login } from './session.ts';
 import { useAuth } from './useAuth.ts';
 import { useFocusFirstError } from '../lib/focusError.ts';
+import { useAppSettings } from '../api/settings.ts';
+import { rememberMeHint } from './rememberMeHint.ts';
 
-/** Under "זכור אותי במכשיר הזה" (2026-12-22: short – the length of the session is a server setting). */
-const REMEMBER_ME_HINT = 'לא לסמן במחשב משותף';
 
 export function LoginPage() {
   const auth = useAuth();
+  const appSettings = useAppSettings();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const next = safeNextPath(params.get('next'));
@@ -85,7 +86,7 @@ export function LoginPage() {
             זכור אותי במכשיר הזה
           </label>
           <p id="remember-hint" className="text-sm text-navy-600">
-            {REMEMBER_ME_HINT}
+            {rememberMeHint(appSettings.data?.rememberMeDays)}
           </p>
         </div>
         <button type="submit" className={buttonClass('primary', 'w-full')} disabled={isSubmitting}>

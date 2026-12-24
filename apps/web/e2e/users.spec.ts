@@ -81,8 +81,8 @@ test('manager: add a user (temporary password shown once), then deactivate; both
   await page.locator('[data-action-menu]').getByRole('button', { name: 'השבתה' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'השבתה' }).click();
   await expect(page.getByText(`${fullName} הושבת/ה.`)).toBeVisible();
-  await choose(page, 'סטטוס', 'מושבתים');
-  await expect(page.getByRole('listitem').filter({ hasText: fullName })).toContainText('מושבת/ת');
+  await choose(page, 'סטטוס', 'לא פעילים');
+  await expect(page.getByRole('listitem').filter({ hasText: fullName })).toContainText('לא פעיל/ה');
 
   await loginWithForm(otherPage, fullName, temporaryPassword);
   await expect(otherPage.getByRole('alert')).toContainText('המשתמש הושבת');
@@ -96,7 +96,7 @@ test('manager: add a user (temporary password shown once), then deactivate; both
 
   // A deactivated user can be deleted (after the 4R review): gone from the list, the log keeps the name.
   await page.getByRole('tab', { name: 'משתמשים' }).click();
-  await choose(page, 'סטטוס', 'מושבתים');
+  await choose(page, 'סטטוס', 'לא פעילים');
   await page.getByRole('listitem').filter({ hasText: fullName }).getByRole('button', { name: `פעולות עבור ${fullName}` }).click();
   await page.locator('[data-action-menu]').getByRole('button', { name: 'מחיקה' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'מחיקה' }).click();

@@ -15,12 +15,15 @@ export function Field({
   hint,
   error,
   required,
+  optional,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
   required?: boolean;
+  /** A small grey "(רשות)" next to the label (group 7, 2026-12-23) – instead of a hint line. */
+  optional?: boolean;
   children: (props: FieldControlProps) => ReactNode;
 }) {
   const id = useId();
@@ -36,6 +39,7 @@ export function Field({
             {' *'}
           </span>
         ) : null}
+        {optional ? <span className="text-sm font-normal text-navy-600"> (רשות)</span> : null}
       </label>
       {children({ id, 'aria-invalid': Boolean(error), 'aria-describedby': describedBy })}
       {hint ? (

@@ -116,7 +116,11 @@ test('logout from the top-bar user menu (computers; a phone has it at the end of
 
 test('"זכור אותי במכשיר הזה" keeps the login for 14 days', async ({ page, context }) => {
   await page.goto('/login');
-  await expect(page.getByText('לא לסמן במחשב משותף')).toBeVisible();
+  // Group 7 (2026-12-23): one short line – the server's REMEMBER_ME_DAYS (14) and the shared-computer warning.
+  const hint = page.locator('#remember-hint');
+  await expect(hint).toHaveText('מחובר/ת 14 יום. לא לסמן במחשב משותף.');
+  const lineHeight = Number.parseFloat(await hint.evaluate((el) => getComputedStyle(el).lineHeight));
+  expect((await hint.boundingBox())!.height).toBeLessThan(lineHeight * 1.5);
   await page.getByLabel('שם מלא').fill(ADMIN.fullName);
   await page.getByLabel('סיסמה', { exact: true }).fill(ADMIN.password);
   await page.getByRole('checkbox', { name: 'זכור אותי במכשיר הזה' }).check();

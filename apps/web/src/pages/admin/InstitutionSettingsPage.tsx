@@ -37,6 +37,8 @@ const SAMPLE: NameLabelPatient = {
 };
 
 const MB = (bytes: number) => `${bytes / 1_000_000} MB`;
+/** "1MB" – the short logo hint (group 7). */
+const MB_SHORT = (bytes: number) => `${bytes / 1_000_000}MB`;
 
 function readImage(file: File, maxBytes: number): Promise<string> {
   if (!['image/png', 'image/jpeg'].includes(file.type)) return Promise.reject(new Error('יש לבחור תמונה מסוג PNG או JPG'));
@@ -150,6 +152,19 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
     email: settings.accessibilityCoordinator.email ?? '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // "יש שינויים שלא נשמרו" in the save bar (group 7): anything that differs from what was loaded.
+  const dirty =
+    name !== (settings.name ?? '') ||
+    logo !== settings.logo ||
+    background !== settings.background ||
+    backgroundMode !== settings.backgroundMode ||
+    (backgroundMode === 'color' && backgroundColor !== (settings.backgroundColor ?? INSTITUTION_DEFAULTS.backgroundColor)) ||
+    stripColor !== settings.stripColor ||
+    departmentColor !== settings.departmentColor ||
+    maintenanceFormUrl !== (settings.maintenanceFormUrl ?? '') ||
+    coordinator.name !== (settings.accessibilityCoordinator.name ?? '') ||
+    coordinator.phone !== (settings.accessibilityCoordinator.phone ?? '') ||
+    coordinator.email !== (settings.accessibilityCoordinator.email ?? '');
   const [formError, setFormError] = useState<string | null>(null);
 
   // One label in its design size (A5 landscape); printed a little smaller.
@@ -188,8 +203,10 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <div className="space-y-6">
+    // Group 7 (2026-12-23): "המוסד" and "הצהרת נגישות" side by side on a computer; under them "כרטיס שם" – the settings
+    // on the right and the preview on the left at the same height; a save bar fixed at the bottom of the screen.
+    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-2" data-settings-top>
         <section className={`${cardClass} space-y-5 p-4 sm:p-6`} aria-labelledby="institution-title">
           <h2 id="institution-title" className="text-lg font-bold text-navy-950">
             המוסד
@@ -204,14 +221,14 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
           </Field>
           <ImagePicker
             label="לוגו"
-            hint={`PNG או JPG, עד ${MB(IMAGE_LIMITS.logo)}. מומלץ רקע שקוף ורוחב של 1000 פיקסלים לפחות. מודפס בפינה השמאלית התחתונה של כרטיס השם.`}
+            hint={`PNG או JPG, עד ${MB_SHORT(IMAGE_LIMITS.logo)}, עדיף רקע שקוף.`}
             value={logo}
             maxBytes={IMAGE_LIMITS.logo}
             onChange={setLogo}
             error={errors.logo}
           />
           {/* 4R-d: "שליחה לתיקון" opens this form; empty = the chair is only marked "בתיקון". */}
-          <Field label="קישור לטופס התחזוקה" hint="רשות. כתובת מלאה שמתחילה ב-https://" error={errors.maintenanceFormUrl}>
+          <Field label="קישור לטופס התחזוקה" optional error={errors.maintenanceFormUrl}>
             {(p) => (
               <input
                 {...p}
@@ -234,7 +251,7 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
               הצהרת נגישות
             </h2>
             <p className="text-sm text-navy-600">
-              פרטי רכז/ת הנגישות של המוסד מופיעים בדף{' '}
+              מופיע בדף{' '}
               <Link to="/accessibility" className="font-medium text-teal-800 underline underline-offset-2">
                 הצהרת נגישות
               </Link>
@@ -273,14 +290,17 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
             </Field>
           </div>
         </section>
+      </div>
 
-        <section className={`${cardClass} space-y-5 p-4 sm:p-6`} aria-labelledby="name-label-title">
-          <h2 id="name-label-title" className="text-lg font-bold text-navy-950">
-            כרטיס שם
-          </h2>
+      <section className={`${cardClass} p-4 sm:p-6`} aria-labelledby="name-label-title" data-name-card-settings>
+        <h2 id="name-label-title" className="mb-4 text-lg font-bold text-navy-950">
+          כרטיס שם
+        </h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-5" data-name-card-fields>
           <fieldset>
             <legend className="mb-2 font-medium text-navy-900">רקע הכרטיס</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2">
               {LABEL_BACKGROUND_MODES.map((mode) => (
                 <label
                   key={mode}
@@ -308,21 +328,32 @@ function SettingsForm({ settings }: { settings: InstitutionSettings }) {
               error={errors.background}
             />
           ) : null}
-          <ColorField label="צבע הפס העליון" value={stripColor} onChange={setStripColor} defaultValue={INSTITUTION_DEFAULTS.stripColor} />
-          <ColorField label="צבע שם המחלקה" value={departmentColor} onChange={setDepartmentColor} defaultValue={INSTITUTION_DEFAULTS.departmentColor} />
-        </section>
+          {/* The two colors in one row. */}
+          <div className="grid gap-4 sm:grid-cols-2" data-color-row>
+            <ColorField label="צבע הפס העליון" value={stripColor} onChange={setStripColor} defaultValue={INSTITUTION_DEFAULTS.stripColor} />
+            <ColorField label="צבע שם המחלקה" value={departmentColor} onChange={setDepartmentColor} defaultValue={INSTITUTION_DEFAULTS.departmentColor} />
+          </div>
+        </div>
 
-        <button type="submit" className={buttonClass('primary')} disabled={save.isPending}>
+        {/* A phone / narrow window: under the settings. */}
+        <section aria-labelledby="settings-preview-title" className="space-y-3" data-name-card-preview>
+          <h3 id="settings-preview-title" className="font-bold text-navy-950">
+            תצוגה מקדימה (מטופל/ת לדוגמה)
+          </h3>
+          <PagePreview page={preview} />
+        </section>
+        </div>
+      </section>
+
+      {/* Fixed at the bottom of the screen: the message on the right (only with changes), "שמירה" on the left. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-navy-100 bg-white px-4 py-3 shadow-[0_-3px_10px_rgb(0_0_0/0.06)] sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" data-save-bar>
+        <p className="text-sm text-navy-700" aria-live="polite" data-unsaved>
+          {dirty ? 'יש שינויים שלא נשמרו' : ''}
+        </p>
+        <button type="submit" className={buttonClass('primary', 'ms-auto min-w-28')} disabled={save.isPending}>
           {save.isPending ? 'שומרים…' : 'שמירה'}
         </button>
       </div>
-
-      <section aria-labelledby="settings-preview-title" className="space-y-3">
-        <h2 id="settings-preview-title" className="text-lg font-bold text-navy-950">
-          תצוגה מקדימה (מטופל/ת לדוגמה)
-        </h2>
-        <PagePreview page={preview} />
-      </section>
     </form>
   );
 }

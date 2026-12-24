@@ -11,13 +11,12 @@ const PAGES = [
   { path: '/requests', title: 'בקשות לכיסאות', button: 'בקשה חדשה' },
   { path: '/stocktake', title: 'ספירת מלאי', button: 'ספירה חדשה' },
   { path: '/admin/accessories', title: 'ציוד נלווה', button: 'הוספת ציוד' },
-  { path: '/admin/users', title: 'ניהול משתמשים', button: 'הוספת משתמש', desktopOnly: true },
+  // "ניהול משתמשים": since group 7 (2026-12-23) "הוספת משתמש" is in the users' toolbar – group7-screens.spec.ts.
 ];
 
 test('the main button sits on the left of the title row, on one line', async ({ page, isMobile }) => {
   await loginViaApi(page);
   for (const p of PAGES) {
-    if (p.desktopOnly && isMobile) continue;
     await page.goto(p.path);
     const title = page.getByRole('heading', { level: 1, name: p.title });
     await expect(title).toBeVisible();

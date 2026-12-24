@@ -44,7 +44,8 @@ export function NotificationBell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const panelStyle = usePanelPlace(open, buttonRef);
+  const empty = notifications.data !== undefined && (notifications.data.items ?? []).length === 0;
+  const panelStyle = usePanelPlace(open, buttonRef, empty);
 
   useEffect(() => {
     if (!open) return;
@@ -147,7 +148,9 @@ export function NotificationBell() {
           dir="ltr"
           // From `sm` the place is measured (usePanelPlace) so the box never leaves the window.
           style={panelStyle}
-          className="fixed inset-x-2 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 max-h-[75dvh] overflow-y-auto rounded-xl border border-navy-100 bg-white p-4 shadow-lg"
+          // Empty on a phone: a small box under the bell (on the left), not the full width.
+          className={`fixed inset-x-2 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 max-h-[75dvh] overflow-y-auto rounded-xl border border-navy-100 bg-white shadow-lg ${empty ? 'right-auto w-60 p-3' : 'p-4'}`}
+          data-bell-panel={empty ? 'empty' : 'list'}
         >
           <div dir="rtl">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -159,7 +162,11 @@ export function NotificationBell() {
             ) : null}
           </div>
           {items.length === 0 ? (
-            <p className="py-4 text-center text-navy-600">אין התראות.</p>
+            // Nothing new (group 7, 2026-12-23): a small box – a small grey bell and one line.
+            <p className="flex items-center gap-2 py-1 text-navy-600" data-bell-empty>
+              <Bell aria-hidden="true" className="size-5 shrink-0 text-navy-400" />
+              אין התראות חדשות
+            </p>
           ) : (
             <ul className="divide-y divide-navy-100">
               {items.map((n) => (
@@ -283,6 +290,8 @@ export function NotificationBell() {
 
 /** The box width from `sm` (24rem), and the smallest gap to the window edge. */
 const PANEL_REM = 24;
+/** Nothing to show: a smaller box (group 7). */
+const EMPTY_PANEL_REM = 15;
 const EDGE_PX = 8;
 const SM_PX = 640;
 
@@ -291,7 +300,7 @@ const SM_PX = 640;
  * possible, but always fully inside the window (any width). Phones keep the full-width
  * box from the CSS classes.
  */
-function usePanelPlace(open: boolean, buttonRef: React.RefObject<HTMLButtonElement | null>): CSSProperties | undefined {
+function usePanelPlace(open: boolean, buttonRef: React.RefObject<HTMLButtonElement | null>, empty: boolean): CSSProperties | undefined {
   const [style, setStyle] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {
     if (!open) return;
@@ -299,7 +308,7 @@ function usePanelPlace(open: boolean, buttonRef: React.RefObject<HTMLButtonEleme
       const button = buttonRef.current;
       if (!button || window.innerWidth < SM_PX) return setStyle(undefined);
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const width = Math.min(PANEL_REM * rem, window.innerWidth - 2 * EDGE_PX);
+      const width = Math.min((empty ? EMPTY_PANEL_REM : PANEL_REM) * rem, window.innerWidth - 2 * EDGE_PX);
       const rect = button.getBoundingClientRect();
       // Prefer the box's left edge under the bell's left edge (the bell is on the left in RTL), then clamp.
       const left = Math.max(EDGE_PX, Math.min(rect.left, window.innerWidth - width - EDGE_PX));
@@ -308,6 +317,6 @@ function usePanelPlace(open: boolean, buttonRef: React.RefObject<HTMLButtonEleme
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [open, buttonRef]);
+  }, [open, buttonRef, empty]);
   return open ? style : undefined;
 }
