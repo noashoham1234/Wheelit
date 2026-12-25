@@ -4,6 +4,7 @@ import {
   PHYSIO_REQUEST_SOURCE_LABELS,
   PHYSIO_REQUEST_SOURCES,
   PHYSIO_REQUEST_STATUS_LABELS,
+  sortPatients,
   waitingText,
   type PatientListItem,
   type PhysioRequestSource,
@@ -15,6 +16,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/http.ts';
 import { usePatients } from '../../api/patients.ts';
+import { useCatalogs } from '../../api/hooks.ts';
+import { useIsPhone } from '../../lib/device.ts';
 import { useChangePhysioRequest, usePhysioRequest, usePhysioRequests, useSendPhysioRequest } from '../../api/physioRequests.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { Field } from '../../components/Field.tsx';
@@ -270,36 +273,46 @@ function DoneDialog({ request, onClose }: { request: PhysioRequestView; onClose:
 }
 
 /**
- * Step 1 – "לאיזה מטופל/ת?" (user, 2026-12-14): the name field and under it a list of a FIXED size that
- * scrolls inside – nothing in the window moves while the results change. Before typing: a short hint;
- * nothing found: a note. A tap marks the patient (turquoise frame + ✓); exactly one match for a full
- * name (two words or more) is marked by itself.
+ * Step 1 – "לאיזה מטופל/ת?" (group 8, 2026-12-25): one search field without a visible title ("חיפוש לפי שם פרטי או שם משפחה",
+ * the label for screen readers), the departments as buttons ("כל המחלקות" first, the app's style; a phone: one row that
+ * scrolls sideways) and the list AT ONCE, in compact rows like "בקשה לכיסא": "[name] · [department]" and, small and grey, the
+ * chair or "אין כיסא". The search and the departments narrow it; a chosen row is light turquoise. A long list scrolls inside
+ * the window. Exactly one match for a full name (two words or more) is chosen by itself.
  */
 function PatientStep({ chosen, onChosen }: { chosen: PatientListItem | null; onChosen: (p: PatientListItem | null) => void }) {
+  const phone = useIsPhone();
+  const catalogs = useCatalogs();
   const [q, setQ] = useState<string | undefined>(undefined);
-  const search = q && q.length >= 2 ? q : undefined;
-  const patients = usePatients({ q: search, status: 'all' });
-  // While the next results load, the last ones stay (the list never jumps to empty and back).
-  const [shown, setShown] = useState<PatientListItem[]>([]);
-  useEffect(() => {
-    if (!search) setShown([]);
-    else if (patients.data && patients.isFetchedAfterMount) setShown(patients.data);
-  }, [search, patients.data, patients.isFetchedAfterMount]);
-  const settled = Boolean(search) && patients.isFetchedAfterMount && !patients.isFetching;
+  const [departmentId, setDepartmentId] = useState('');
+  const patients = usePatients({ q, departmentId: departmentId || undefined, status: 'all' });
+  const list = sortPatients(patients.data ?? [], 'name');
+  const settled = patients.isFetchedAfterMount && !patients.isFetching;
   // A full name with exactly one match: chosen by itself.
   useEffect(() => {
-    if (settled && shown.length === 1 && (q ?? '').split(/\s+/).filter(Boolean).length >= 2 && chosen?.id !== shown[0]!.id) onChosen(shown[0]!);
+    if (settled && list.length === 1 && (q ?? '').split(/\s+/).filter(Boolean).length >= 2 && chosen?.id !== list[0]!.id) onChosen(list[0]!);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled, shown]);
+  }, [settled, patients.data]);
+  const departments = catalogs.data?.departments ?? [];
+  const chip = (id: string, name: string) => (
+    <button
+      key={id || 'all'}
+      type="button"
+      aria-pressed={departmentId === id}
+      onClick={() => setDepartmentId(id)}
+      className={`min-h-10 shrink-0 rounded-full border px-4 whitespace-nowrap ${departmentId === id ? 'border-teal-600 bg-teal-50 font-semibold text-teal-900' : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'}`}
+    >
+      {name}
+    </button>
+  );
   let inside: ReactNode;
-  if (!search) inside = <p className="p-4 text-navy-600" data-physio-patient-hint>הקלידו שם פרטי או שם משפחה</p>;
-  else if (shown.length === 0 && settled) inside = <p className="p-4 font-medium text-amber-900" data-physio-patient-none>לא נמצא/ה מטופל/ת בשם הזה</p>;
-  else if (shown.length === 0) inside = <p className="p-4 text-navy-600">מחפשים…</p>;
+  if (patients.isPending) inside = <LoadingState label="טוען מטופלים…" />;
+  else if (list.length === 0) inside = <p className="p-4 font-medium text-amber-900" data-physio-patient-none>{q ? 'לא נמצא/ה מטופל/ת בשם הזה' : 'אין מטופלים במחלקה'}</p>;
   else
     inside = (
-      <ul role="radiogroup" aria-label="מטופלים" className="space-y-2 p-2">
-        {shown.map((p) => {
+      <ul role="radiogroup" aria-label="מטופלים" className="divide-y divide-navy-100">
+        {list.map((p) => {
           const on = chosen?.id === p.id;
+          const chair = p.currentChair;
           return (
             <li key={p.id} role="none">
               <button
@@ -307,15 +320,29 @@ function PatientStep({ chosen, onChosen }: { chosen: PatientListItem | null; onC
                 role="radio"
                 aria-checked={on}
                 onClick={() => onChosen(p)}
-                className={`flex min-h-12 w-full flex-wrap items-center gap-2 rounded-xl border-2 px-3 py-2 text-start ${on ? 'border-teal-700 bg-teal-50' : 'border-navy-100 bg-white hover:border-navy-300'}`}
+                className={`flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start ${on ? 'bg-teal-50' : 'bg-white hover:bg-navy-50/60'}`}
                 data-physio-patient-option={p.displayName}
               >
-                <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-teal-700 bg-teal-700 text-white' : 'border-navy-300'}`}>
-                  {on ? <Check className="size-4" /> : null}
+                <span aria-hidden="true" className={`size-5 shrink-0 rounded-full border-2 ${on ? 'border-[6px] border-teal-700' : 'border-navy-300'}`} />
+                <span className="min-w-0 flex-1 leading-snug">
+                  <span className="block text-navy-950" data-patient-line>
+                    <span className="font-bold">{p.displayName}</span> · {p.departmentName}
+                  </span>
+                  <span className="block text-sm text-navy-600" data-patient-facts>
+                    {chair ? (
+                      <>
+                        <span className="ltr-nums">{chair.assetCode}</span> · {chair.modelName} ·{' '}
+                        <span className="ltr-nums whitespace-nowrap">{chair.seatSizeLabel}</span>
+                      </>
+                    ) : (
+                      'אין כיסא'
+                    )}
+                  </span>
                 </span>
-                <span className="font-semibold text-navy-950">{p.displayName}</span>
-                <span className="text-navy-700">· מחלקת {p.departmentName}</span>
-                <PresenceTag presence={p.presence} />
+                {/* The presence tag at the end of the row (like the app's other lists), so line 1 stays short. */}
+                <span className="shrink-0">
+                  <PresenceTag presence={p.presence} />
+                </span>
               </button>
             </li>
           );
@@ -323,10 +350,21 @@ function PatientStep({ chosen, onChosen }: { chosen: PatientListItem | null; onC
       </ul>
     );
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <SearchField label="שם המטופל/ת" placeholder="שם פרטי או שם משפחה" value={q} onChange={setQ} className="flex shrink-0 flex-col gap-1.5" />
-      {/* A fixed place for the list: it scrolls inside; nothing around it moves. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border border-navy-100 bg-navy-50/40" aria-live="polite" data-physio-patient-list>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <SearchField
+        label="חיפוש לפי שם פרטי או שם משפחה"
+        hideLabel
+        placeholder="חיפוש לפי שם פרטי או שם משפחה"
+        value={q}
+        onChange={setQ}
+        className="flex shrink-0 flex-col"
+      />
+      <div role="group" aria-label="מחלקה" data-physio-departments className={`flex shrink-0 gap-2 ${phone ? '-mx-1 flex-nowrap overflow-x-auto px-1 pb-1' : 'flex-wrap'}`}>
+        {chip('', 'כל המחלקות')}
+        {departments.map((d) => chip(d.id, d.name))}
+      </div>
+      {/* As tall as its rows; a long list scrolls inside the window. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border border-navy-100 bg-white" aria-live="polite" data-physio-patient-list>
         {inside}
       </div>
     </div>
@@ -365,11 +403,11 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Modal open onClose={onClose} title={step === 1 ? 'לאיזה מטופל/ת?' : 'מי פנה ומה ביקשו?'} size="lg" fixedHeight titleAttributes={{ 'data-physio-step': String(step) }}>
+    <Modal open onClose={onClose} title={step === 1 ? 'לאיזה מטופל/ת?' : 'מי פנה ומה ביקשו?'} size="lg" titleAttributes={{ 'data-physio-step': String(step) }}>
       <Progress label={`שלב ${step} מתוך 2`} value={step} total={2} />
       {step === 1 ? (
         <>
-          {/* Not a ModalBody: the list itself scrolls, in the space that is left (the field never moves). */}
+          {/* Not a ModalBody: only the list scrolls (the field and the departments stay); the window is as tall as its content. */}
           <div className="flex min-h-0 flex-1 flex-col pt-1">
             <PatientStep chosen={patient} onChosen={setPatient} />
           </div>
@@ -377,7 +415,7 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={buttonClass('secondary')} onClick={onClose}>
               ביטול
             </button>
-            <button type="button" className={buttonClass('primary', 'min-h-12')} disabled={!patient} onClick={() => setStep(2)} data-physio-next>
+            <button type="button" className={buttonClass('primary')} disabled={!patient} onClick={() => setStep(2)} data-physio-next>
               הבא
             </button>
           </ModalFooter>
@@ -385,11 +423,12 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
       ) : (
         <form onSubmit={(e) => void submit(e)} noValidate className={modalFormClass}>
           <ModalBody className="space-y-5 pt-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-navy-50 px-3 py-2" data-physio-patient-found>
-              <p className="font-semibold text-navy-950">
-                פנייה עבור: {patient!.displayName} · מחלקת {patient!.departmentName}
+            {/* "שינוי" a small button inside the summary line (group 8). */}
+            <div className="flex items-center gap-2 rounded-xl bg-navy-50 px-3 py-2" data-physio-patient-found>
+              <p className="min-w-0 flex-1 text-navy-950">
+                פנייה עבור: <span className="font-bold">{patient!.displayName}</span> · {patient!.departmentName}
               </p>
-              <button type="button" className={buttonClass('ghost', 'min-h-11')} onClick={() => setStep(1)} data-physio-change-patient>
+              <button type="button" className={buttonClass('secondary', 'min-h-9! shrink-0 px-3! text-sm!')} onClick={() => setStep(1)} data-physio-change-patient>
                 שינוי
               </button>
             </div>
@@ -407,9 +446,9 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
                       role="radio"
                       aria-checked={on}
                       onClick={() => setSource(s)}
-                      className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 font-medium ${on ? 'border-teal-700 bg-teal-50 text-teal-950' : 'border-navy-200 bg-white text-navy-900 hover:border-navy-300'}`}
+                      // The app's choice style (group 8): chosen = turquoise frame + light turquoise, bold.
+                      className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 ${on ? 'border-teal-600 bg-teal-50 font-semibold text-teal-900' : 'border-navy-200 bg-white font-medium text-navy-900 hover:bg-navy-50'}`}
                     >
-                      {on ? <Check aria-hidden="true" className="size-5" /> : null}
                       {PHYSIO_REQUEST_SOURCE_LABELS[s]}
                     </button>
                   );
@@ -421,7 +460,7 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
               {(p) => (
                 <textarea
                   {...p}
-                  rows={5}
+                  rows={4}
                   maxLength={PHYSIO_REQUEST_LIMITS.contentMax}
                   className={inputClass}
                   value={content}
@@ -440,7 +479,7 @@ export function SendPhysioRequestDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className={buttonClass('secondary')} onClick={() => setStep(1)}>
               חזרה
             </button>
-            <button type="submit" className={buttonClass('primary', 'min-h-12')} disabled={send.isPending} data-physio-send>
+            <button type="submit" className={buttonClass('primary')} disabled={send.isPending} data-physio-send>
               <Send aria-hidden="true" className="size-5" />
               שליחה
             </button>

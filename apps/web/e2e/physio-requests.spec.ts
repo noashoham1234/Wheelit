@@ -35,7 +35,7 @@ async function sendRequest(page: Page, typed: string, source: 'בן/בת משפ�
   await page.locator('[data-header-main]').getByRole('button', { name: 'פנייה חדשה' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-physio-step="1"]')).toHaveText('לאיזה מטופל/ת?');
-  await dialog.getByLabel('שם המטופל/ת').fill(typed);
+  await dialog.getByLabel('חיפוש לפי שם פרטי או שם משפחה').fill(typed);
   if (option !== undefined) await dialog.locator('[data-physio-patient-option]').nth(option).click();
   await dialog.locator('[data-physio-next]').click();
   await expect(dialog.locator('[data-physio-step="2"]')).toHaveText('מי פנה ומה ביקשו?');
@@ -62,20 +62,20 @@ test('management sends → the physio manager: bell, "קיבלתי – בטיפ�
   await expect(page.getByRole('heading', { level: 1, name: 'פניות לפיזיותרפיה' })).toBeVisible();
   await page.locator('[data-header-main]').getByRole('button', { name: 'פנייה חדשה' }).click();
   const dialog = page.getByRole('dialog');
-  // Step 1: "שלב 1 מתוך 2", a hint before typing, "הבא" only after a patient is chosen.
+  // Step 1: "שלב 1 מתוך 2", the list at once (group 8, 2026-12-25), "הבא" only after a patient is chosen.
   await expect(dialog.locator('[data-physio-step="1"]')).toHaveText('לאיזה מטופל/ת?');
   await expect(dialog.locator('[data-flow-progress]')).toContainText('שלב 1 מתוך 2');
-  await expect(dialog.locator('[data-physio-patient-hint]')).toHaveText('הקלידו שם פרטי או שם משפחה');
+  await expect(dialog.locator('[data-physio-patient-option]').first()).toBeVisible();
   await expect(dialog.locator('[data-physio-next]')).toBeDisabled();
   // A full name with one match: marked by itself.
-  await dialog.getByLabel('שם המטופל/ת').fill(`${last} אורית`);
+  await dialog.getByLabel('חיפוש לפי שם פרטי או שם משפחה').fill(`${last} אורית`);
   await expect(dialog.locator(`[data-physio-patient-option="${patient.displayName}"]`)).toHaveAttribute('aria-checked', 'true');
-  await expect(dialog.locator(`[data-physio-patient-option="${patient.displayName}"]`)).toContainText('מחלקת יהלום');
+  await expect(dialog.locator(`[data-physio-patient-option="${patient.displayName}"]`)).toContainText(' · יהלום');
   await dialog.locator('[data-physio-next]').click();
   // Step 2: "פנייה עבור", "שינוי" back to step 1, then the missing parts are named.
   await expect(dialog.locator('[data-physio-step="2"]')).toHaveText('מי פנה ומה ביקשו?');
   await expect(dialog.locator('[data-flow-progress]')).toContainText('שלב 2 מתוך 2');
-  await expect(dialog.locator('[data-physio-patient-found]')).toContainText(`פנייה עבור: ${patient.displayName} · מחלקת יהלום`);
+  await expect(dialog.locator('[data-physio-patient-found]')).toContainText(`פנייה עבור: ${patient.displayName} · יהלום`);
   await dialog.locator('[data-physio-change-patient]').click();
   await expect(dialog.locator('[data-physio-step="1"]')).toBeVisible();
   await dialog.locator('[data-physio-next]').click();
@@ -156,19 +156,14 @@ test('two patients with the same name: the sender chooses; nobody found: a clear
   await page.goto('/physio-requests');
   await page.locator('[data-header-main]').getByRole('button', { name: 'פנייה חדשה' }).click();
   const dialog = page.getByRole('dialog');
-  const field = dialog.getByLabel('שם המטופל/ת');
-  // Nothing in the window moves while the results change (user, 2026-12-14): the field, the list box
-  // and the buttons keep their place and size, letter by letter.
-  const boxes = async () => ({
-    field: await field.boundingBox(),
-    list: await dialog.locator('[data-physio-patient-list]').boundingBox(),
-    next: await dialog.locator('[data-physio-next]').boundingBox(),
-  });
-  const before = await boxes();
+  const field = dialog.getByLabel('חיפוש לפי שם פרטי או שם משפחה');
+  // Since group 8 the window is as tall as its content (the list narrows as the name is typed) – it stays inside the screen.
   for (const typed of ['הד', 'הדגמה', 'שםשלאקיים לגמרי', `${last} נ`]) {
     await field.fill(typed);
     await page.waitForTimeout(400);
-    expect(await boxes(), typed).toEqual(before);
+    const box = (await dialog.boundingBox())!;
+    expect(box.y, typed).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, typed).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   }
   await field.fill('שםשלאקיים לגמרי');
   await expect(dialog.locator('[data-physio-patient-none]')).toHaveText('לא נמצא/ה מטופל/ת בשם הזה');
@@ -179,7 +174,6 @@ test('two patients with the same name: the sender chooses; nobody found: a clear
   await expect(dialog.locator('[data-physio-next]')).toBeDisabled();
   await dialog.locator('[data-physio-patient-option]').nth(1).click();
   await expect(dialog.locator('[data-physio-patient-option]').nth(1)).toHaveAttribute('aria-checked', 'true');
-  expect(await boxes()).toEqual(before);
   await dialog.locator('[data-physio-next]').click();
   await dialog.getByRole('radio', { name: 'מטפל/ת פרטי/ת' }).click();
   await dialog.getByLabel('תוכן הבקשה').fill('המטפלת שואלת על תרגילים בחדר');

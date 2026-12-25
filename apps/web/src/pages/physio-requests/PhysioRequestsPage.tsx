@@ -1,5 +1,5 @@
 import { durationText, physioRequestCharts, REPORT_PERIOD_LABELS, REPORT_PERIODS, type ReportPeriod } from '@galgalook/shared';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Inbox } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { usePhysioRequests, usePhysioRequestStats } from '../../api/physioRequests.ts';
@@ -7,7 +7,8 @@ import { useAuth } from '../../auth/useAuth.ts';
 import { useCan } from '../../auth/useCan.ts';
 import { HBarChart } from '../../components/HBarChart.tsx';
 import { HeaderAction, PageHeader } from '../../components/PageHeader.tsx';
-import { EmptyState, ErrorState, LoadingState } from '../../components/States.tsx';
+import { ErrorState, LoadingState } from '../../components/States.tsx';
+import { Fold } from '../../components/Fold.tsx';
 import { cardClass, inputClass } from '../../components/ui.ts';
 import { PhysioRequestRow, PhysioRequestWindow, SendPhysioRequestDialog } from './PhysioRequestParts.tsx';
 import { SCREENS } from '../../app/screens.ts';
@@ -19,19 +20,32 @@ function currentQuarter(): { year: number; period: ReportPeriod } {
   return { year: now.getFullYear(), period: (['q1', 'q2', 'q3', 'q4'] as const)[Math.floor(now.getMonth() / 3)]! };
 }
 
-/** Statistics of a calendar period – the same numbers as the "פניות לפיזיותרפיה" report. */
+/** The closed line's summary (group 8, 2026-12-25): "הרבעון: 12 פניות, זמן טיפול ממוצע 2 ימים"; nothing without data. */
+function quarterNote(stats: { sent: number; handled: number; averageHours: number | null } | undefined): string | null {
+  if (!stats || (stats.sent === 0 && stats.handled === 0)) return null;
+  const count = stats.sent === 1 ? 'פנייה אחת' : `${stats.sent} פניות`;
+  return stats.averageHours === null ? `הרבעון: ${count}` : `הרבעון: ${count}, זמן טיפול ממוצע ${durationText(stats.averageHours)}`;
+}
+
+/**
+ * Statistics of a calendar period – the same numbers as the "פניות לפיזיותרפיה" report. Group 8: the app's `Fold` (closed by
+ * default) with the quarter in short on its closed line.
+ */
 function Statistics() {
+  const quarter = currentQuarter();
+  const quarterStats = usePhysioRequestStats(quarter.year, quarter.period);
   const [choice, setChoice] = useState(currentQuarter);
   const stats = usePhysioRequestStats(choice.year, choice.period);
   const years = Array.from({ length: 5 }, (_, i) => currentQuarter().year - i);
   const s = stats.data;
   return (
-    <details className={`${cardClass} p-4 sm:p-6`} data-physio-stats>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-lg font-bold text-navy-950">
-        <BarChart3 aria-hidden="true" className="size-5 text-teal-700" />
-        סטטיסטיקה
-      </summary>
-      <div className="mt-4 space-y-4">
+    <Fold
+      title="סטטיסטיקה"
+      icon={<BarChart3 aria-hidden="true" className="size-5 shrink-0 text-teal-700" />}
+      note={quarterNote(quarterStats.data)}
+      testId="data-physio-stats"
+    >
+      <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 sm:max-w-md">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="physio-stats-year" className="font-medium text-navy-900">
@@ -87,7 +101,7 @@ function Statistics() {
           </>
         )}
       </div>
-    </details>
+    </Fold>
   );
 }
 
@@ -104,7 +118,12 @@ export function PhysioRequestsPage() {
   const [sending, setSending] = useState(false);
   const auth = useAuth();
   const isManagement = auth.status === 'authenticated' && auth.user.role === 'management';
-  const requests = usePhysioRequests({ tab, mine: canSend && !isManagement && mine });
+  const onlyMine = canSend && !isManagement && mine;
+  const requests = usePhysioRequests({ tab, mine: onlyMine });
+  // Both tabs' numbers (group 8): "פתוחות (N)" / "טופלו (N)".
+  const openList = usePhysioRequests({ tab: 'open', mine: onlyMine });
+  const doneList = usePhysioRequests({ tab: 'done', mine: onlyMine });
+  const counts: Record<Tab, number | undefined> = { open: openList.data?.length, done: doneList.data?.length };
   const highlight = params.get('request');
 
   // From the bell ("?request=<id>"): the request window opens, and the row is scrolled to and marked.
@@ -154,6 +173,11 @@ export function PhysioRequestsPage() {
               onClick={() => setTab(t.id)}
             >
               {t.label}
+              {counts[t.id] === undefined ? null : (
+                <span className="ltr-nums" data-tab-count>
+                  {' '}({counts[t.id]})
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -171,7 +195,11 @@ export function PhysioRequestsPage() {
         ) : requests.isError ? (
           <ErrorState onRetry={() => void requests.refetch()} />
         ) : list.length === 0 ? (
-          <EmptyState title={tab === 'open' ? 'אין פניות פתוחות' : 'עדיין אין פניות שטופלו'} />
+          // Nothing to show (group 8): a low card – the icon and one line.
+          <p className="flex items-center justify-center gap-2 px-4 py-4 font-semibold text-navy-700" data-physio-empty>
+            <Inbox aria-hidden="true" className="size-6 shrink-0 text-navy-400" />
+            {tab === 'open' ? 'אין פניות פתוחות' : 'עדיין אין פניות שטופלו'}
+          </p>
         ) : (
           <ul className="divide-y divide-navy-100">
             {list.map((r) => (

@@ -17,6 +17,7 @@ export function Fold({
   title,
   count,
   icon,
+  note,
   testId,
   onToggle,
   children,
@@ -24,6 +25,8 @@ export function Fold({
   title: string;
   count?: number | null;
   icon?: ReactNode;
+  /** A short summary after the title on the closed line, after "·" (e.g. "פניות לפיזיותרפיה" – the quarter in short). */
+  note?: string | null;
   testId?: string;
   onToggle?: (open: boolean) => void;
   children: ReactNode;
@@ -43,6 +46,11 @@ export function Fold({
             {countText ? (
               <span className="ms-1.5 text-base font-normal text-navy-600" data-fold-count>
                 {countText}
+              </span>
+            ) : null}
+            {note ? (
+              <span className="ms-1.5 text-base font-normal text-navy-600" data-fold-note>
+                · {note}
               </span>
             ) : null}
           </span>

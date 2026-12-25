@@ -450,9 +450,9 @@ test('"פניות לפיזיותרפיה" (2026-12-14): no WCAG 2.0 AA violation
   await scan(page, 'פניות לפיזיותרפיה', found);
   await page.locator('[data-header-main]').getByRole('button', { name: 'פנייה חדשה' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('[data-physio-patient-hint]')).toBeVisible();
+  await expect(dialog.locator('[data-physio-patient-option]').first()).toBeVisible();
   await scan(page, 'פנייה – שלב 1 לפני הקלדה', found);
-  await dialog.getByLabel('שם המטופל/ת').fill('הדגמה');
+  await dialog.getByLabel('חיפוש לפי שם פרטי או שם משפחה').fill('הדגמה');
   await dialog.locator('[data-physio-patient-option]').first().click();
   await scan(page, 'פנייה – שלב 1 עם רשימה', found);
   await dialog.locator('[data-physio-next]').click();
