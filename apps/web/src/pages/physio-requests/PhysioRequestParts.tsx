@@ -12,7 +12,7 @@ import {
   type PhysioRequestView,
 } from '@galgalook/shared';
 import { Check, Clock, Hand, MessageSquareText, Send, Users } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/http.ts';
 import { usePatients } from '../../api/patients.ts';
@@ -287,6 +287,15 @@ function PatientStep({ chosen, onChosen }: { chosen: PatientListItem | null; onC
   const patients = usePatients({ q, departmentId: departmentId || undefined, status: 'all' });
   const list = sortPatients(patients.data ?? [], 'name');
   const settled = patients.isFetchedAfterMount && !patients.isFetching;
+  // Nothing in the window moves while searching (user, 2026-12-14 – again 2026-12-25): the list box's height is fixed once,
+  // when the FULL list is first shown (as tall as the rows, up to the window's maximum height); typing or a department only
+  // shortens the list inside it.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listHeight, setListHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (listHeight !== null || !patients.data || !listRef.current) return;
+    setListHeight(listRef.current.getBoundingClientRect().height);
+  }, [listHeight, patients.data]);
   // A full name with exactly one match: chosen by itself.
   useEffect(() => {
     if (settled && list.length === 1 && (q ?? '').split(/\s+/).filter(Boolean).length >= 2 && chosen?.id !== list[0]!.id) onChosen(list[0]!);
@@ -363,8 +372,14 @@ function PatientStep({ chosen, onChosen }: { chosen: PatientListItem | null; onC
         {chip('', 'כל המחלקות')}
         {departments.map((d) => chip(d.id, d.name))}
       </div>
-      {/* As tall as its rows; a long list scrolls inside the window. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border border-navy-100 bg-white" aria-live="polite" data-physio-patient-list>
+      {/* As tall as the full list when it opens (a long list scrolls inside); then that height stays. */}
+      <div
+        ref={listRef}
+        className={`overflow-y-auto overscroll-contain rounded-xl border border-navy-100 bg-white ${listHeight === null ? 'min-h-0 flex-1' : 'flex-none'}`}
+        style={listHeight === null ? undefined : { height: listHeight }}
+        aria-live="polite"
+        data-physio-patient-list
+      >
         {inside}
       </div>
     </div>

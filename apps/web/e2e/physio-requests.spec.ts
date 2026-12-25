@@ -157,14 +157,27 @@ test('two patients with the same name: the sender chooses; nobody found: a clear
   await page.locator('[data-header-main]').getByRole('button', { name: 'פנייה חדשה' }).click();
   const dialog = page.getByRole('dialog');
   const field = dialog.getByLabel('חיפוש לפי שם פרטי או שם משפחה');
-  // Since group 8 the window is as tall as its content (the list narrows as the name is typed) – it stays inside the screen.
-  for (const typed of ['הד', 'הדגמה', 'שםשלאקיים לגמרי', `${last} נ`]) {
+  // Nothing in the window moves while the results change (user, 2026-12-14; again 2026-12-25): the window's height is set when
+  // it opens (the full list) – the field, the list box and the buttons keep their place and size, letter by letter, and when a
+  // department is chosen.
+  await expect(dialog.locator('[data-physio-patient-option]').first()).toBeVisible();
+  await page.waitForTimeout(300);
+  const boxes = async () => ({
+    field: await field.boundingBox(),
+    list: await dialog.locator('[data-physio-patient-list]').boundingBox(),
+    next: await dialog.locator('[data-physio-next]').boundingBox(),
+  });
+  const before = await boxes();
+  for (const typed of ['ה', 'הד', 'הדגמה', 'שםשלאקיים לגמרי', `${last} נ`]) {
     await field.fill(typed);
     await page.waitForTimeout(400);
-    const box = (await dialog.boundingBox())!;
-    expect(box.y, typed).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height, typed).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    expect(await boxes(), typed).toEqual(before);
   }
+  await field.fill('');
+  await dialog.locator('[data-physio-departments] button').filter({ hasText: /^אודם$/ }).click();
+  await page.waitForTimeout(400);
+  expect(await boxes(), 'אודם').toEqual(before);
+  await dialog.locator('[data-physio-departments] button').first().click();
   await field.fill('שםשלאקיים לגמרי');
   await expect(dialog.locator('[data-physio-patient-none]')).toHaveText('לא נמצא/ה מטופל/ת בשם הזה');
   // Two with the same name: none is chosen by itself; a tap chooses.
@@ -174,6 +187,7 @@ test('two patients with the same name: the sender chooses; nobody found: a clear
   await expect(dialog.locator('[data-physio-next]')).toBeDisabled();
   await dialog.locator('[data-physio-patient-option]').nth(1).click();
   await expect(dialog.locator('[data-physio-patient-option]').nth(1)).toHaveAttribute('aria-checked', 'true');
+  expect(await boxes()).toEqual(before);
   await dialog.locator('[data-physio-next]').click();
   await dialog.getByRole('radio', { name: 'מטפל/ת פרטי/ת' }).click();
   await dialog.getByLabel('תוכן הבקשה').fill('המטפלת שואלת על תרגילים בחדר');
