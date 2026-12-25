@@ -223,7 +223,7 @@ function UsersTab({ myId, adding, setAdding }: { myId: string; adding: boolean; 
           <ul className="divide-y divide-navy-100">
             {users.data.map((user) => (
               // A compact row (group 7): "[name] · [role]", under it small and grey the last login and the phone; tags only for
-              // "סיסמה זמנית" and "לא פעיל/ה".
+              // "סיסמה זמנית", "נעול/ה זמנית" and "לא פעיל/ה".
               <li key={user.id} className="flex items-center gap-3 px-4 py-2.5" data-user-row={user.fullName}>
                 <div className="min-w-0 flex-1 leading-snug">
                   <p className="text-navy-950" data-user-line>
@@ -248,6 +248,7 @@ function UsersTab({ myId, adding, setAdding }: { myId: string; adding: boolean; 
                 </div>
                 <span className="flex shrink-0 flex-wrap justify-end gap-1" data-user-tags>
                   {user.mustChangePassword ? <Badge tone="amber">סיסמה זמנית</Badge> : null}
+                  {user.locked ? <Badge tone="red">נעול/ה זמנית</Badge> : null}
                   {user.active ? null : <Badge tone="grey">לא פעיל/ה</Badge>}
                 </span>
                 <ActionMenu label={`פעולות עבור ${user.fullName}`} items={actionsFor(user)} />

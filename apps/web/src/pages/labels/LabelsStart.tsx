@@ -70,7 +70,7 @@ function PickPatients({ onDone, onManual }: { onDone: (ids: string[]) => void; o
       type="button"
       aria-pressed={departmentId === id}
       onClick={() => setDepartmentId(id)}
-      className={`min-h-10 shrink-0 rounded-full border px-4 whitespace-nowrap ${departmentId === id ? 'border-navy-900 bg-navy-900 font-semibold text-white' : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'}`}
+      className={`min-h-10 shrink-0 rounded-full border px-4 whitespace-nowrap ${departmentId === id ? 'border-teal-600 bg-teal-50 font-semibold text-teal-900' : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'}`}
     >
       {name}
     </button>

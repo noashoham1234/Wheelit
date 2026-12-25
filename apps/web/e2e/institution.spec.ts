@@ -50,7 +50,7 @@ test('physio manager: institution settings – name, logo, colors, with a live n
   await page.getByLabel('לוגו').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: solidPng(40, 20) });
   await expect(page.getByRole('img', { name: 'לוגו – תצוגה' })).toBeVisible();
   // The label background: none / color / picture (2026-12-01).
-  await expect(page.getByRole('radio', { name: 'ללא רקע (אפור בהיר)' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'אפור בהיר' })).toBeChecked();
   await page.getByRole('radio', { name: 'תמונת רקע' }).check();
   // A file that is not PNG/JPG is refused in Hebrew.
   await page.getByRole('button', { name: 'תמונת רקע' }).setInputFiles({ name: 'notes.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
@@ -67,7 +67,7 @@ test('physio manager: institution settings – name, logo, colors, with a live n
   await page.getByLabel('צבע רקע', { exact: true }).and(page.locator('input[type="color"]')).fill('#1b3354');
   await expect(preview.locator('rect[fill="#1b3354"]')).toHaveCount(1);
   await expect(preview.getByText('HADGAMA PATIENT')).toHaveAttribute('fill', '#ffffff');
-  await page.getByRole('radio', { name: 'ללא רקע (אפור בהיר)' }).check();
+  await page.getByRole('radio', { name: 'אפור בהיר' }).check();
   await expect(preview.locator('rect[fill="#1b3354"]')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'שמירה' }).click();

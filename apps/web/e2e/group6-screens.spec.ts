@@ -99,6 +99,16 @@ test('"כרטיסי שם": start buttons, one toolbar, departments, compact rows
     expect(new Set(ys).size).toBe(1);
     expect(await departments.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   }
+  // The chosen department as before group 6 (user, 2026-12-24): a turquoise frame, a light turquoise background,
+  // dark turquoise bold text – never navy with white text.
+  const all = chips.filter({ hasText: 'כל המחלקות' });
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveClass(/border-teal-600/);
+  await expect(all).toHaveClass(/bg-teal-50/);
+  await expect(all).toHaveClass(/text-teal-900/);
+  await expect(all).toHaveClass(/font-semibold/);
+  const [br = 0, bg = 0, bb = 0] = await rgbOf(all, 'background-color');
+  expect(br + bg + bb).toBeGreaterThan(650);
   // (On a phone the row scrolls sideways, so some departments are outside the window.)
   await oneLine(chips, !phone);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

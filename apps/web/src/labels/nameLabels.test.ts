@@ -92,7 +92,7 @@ describe('patient name labels', () => {
     expect(page!.items.some((i) => i.kind === 'image' && i.fit === 'cover')).toBe(false);
   });
 
-  it('"ללא רקע" is a very light grey (#f7f7f7) under the whole label', () => {
+  it('"אפור בהיר" (mode none) is a very light grey (#f7f7f7) under the whole label', () => {
     const [page] = layoutNameLabels([patient(1)], { ...style, backgroundMode: 'none' });
     expect(page!.items[0]).toMatchObject({ kind: 'rect', fill: '#f7f7f7' });
   });

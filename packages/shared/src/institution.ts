@@ -15,18 +15,18 @@ export const INSTITUTION_DEFAULTS = {
 } as const;
 
 /**
- * "ללא רקע" prints a very light grey, not white (after the 4R review, 2026-12-02); it is the default.
+ * "אפור בהיר" (mode none, was "ללא רקע (אפור בהיר)" until 2026-12-24) prints a very light grey, not white (after the 4R review, 2026-12-02); it is the default.
  */
 export const PLAIN_LABEL_BACKGROUND = '#f7f7f7';
 
 /**
- * The name label's background (2026-12-01): "ללא רקע" (light grey since 2026-12-02), "צבע רקע" (fills the label
+ * The name label's background (2026-12-01): "אפור בהיר" (mode none; light grey since 2026-12-02), "צבע רקע" (fills the label
  * under the strip) or "תמונת רקע" (the uploaded picture, semi-transparent).
  */
 export const LABEL_BACKGROUND_MODES = ['none', 'color', 'image'] as const;
 export type LabelBackgroundMode = (typeof LABEL_BACKGROUND_MODES)[number];
 export const LABEL_BACKGROUND_LABELS: Record<LabelBackgroundMode, string> = {
-  none: 'ללא רקע (אפור בהיר)',
+  none: 'אפור בהיר',
   color: 'צבע רקע',
   image: 'תמונת רקע',
 };

@@ -113,9 +113,22 @@ test('"הגדרות מוסד": cards side by side, the name card next to its pre
 
 test('"ניהול משתמשים": one toolbar with the dark "הוספת משתמש", compact rows, only the two tags', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a computer-only screen');
+  // A user locked after 5 wrong passwords (2026-12-24: "נעול/ה זמנית" is shown again).
+  const headers = { 'x-galgalook-client': 'web' };
+  const login = await page.request.post('/api/v1/auth/login', { headers, data: { fullName: ADMIN.fullName, password: ADMIN.password } });
+  const auth = { ...headers, Authorization: `Bearer ${(await login.json()).accessToken}` };
+  const lockedName = `נעולה ${Date.now() % 100000}`;
+  const created = await page.request.post('/api/v1/users', { headers: auth, data: { fullName: lockedName, role: 'physiotherapist' } });
+  expect(created.status(), await created.text()).toBeLessThan(400);
+  for (let i = 0; i < 5; i++) {
+    await page.request.post('/api/v1/auth/login', { headers, data: { fullName: lockedName, password: 'wrong-password-1' } });
+  }
   await loginViaApi(page, ADMIN);
   await page.goto('/admin/users');
   await expect(page.locator('[data-header-main]')).toHaveCount(0);
+  const lockedTags = page.locator(`[data-user-row="${lockedName}"] [data-user-tags]`);
+  await expect(lockedTags).toContainText('נעול/ה זמנית');
+  await expect(lockedTags).toContainText('סיסמה זמנית');
   const tools = page.locator('[data-users-tools]');
   const search = tools.getByRole('searchbox', { name: 'חיפוש לפי שם' });
   const role = tools.getByRole('combobox', { name: 'תפקיד' });
@@ -139,7 +152,7 @@ test('"ניהול משתמשים": one toolbar with the dark "הוספת משת�
   await expect(page.locator('[data-user-tags]').filter({ hasText: /^פעיל\/ה$/ })).toHaveCount(0);
   await status.selectOption('all');
   const tags = await page.locator('[data-user-tags]').allInnerTexts();
-  for (const t of tags) expect(t.replace(/סיסמה זמנית|לא פעיל\/ה|\s/g, '')).toBe('');
+  for (const t of tags) expect(t.replace(/סיסמה זמנית|נעול\/ה זמנית|לא פעיל\/ה|\s/g, '')).toBe('');
   await axe(page, 'ניהול משתמשים');
   await add.click();
   await expect(page.getByRole('dialog', { name: 'הוספת משתמש' })).toBeVisible();

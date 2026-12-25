@@ -51,7 +51,7 @@ function lighten(hex: string, amount: number): string {
  * (lighter) shade until the dark ink does. So the names and "ציוד נלווה" stay readable.
  */
 export function labelColors(style: Pick<NameLabelStyle, 'backgroundMode' | 'backgroundColor'>): { fill: string | null; ink: string } {
-  // "ללא רקע": a very light grey (after the 4R review); a picture is drawn by itself.
+  // "אפור בהיר" (mode none): a very light grey (after the 4R review); a picture is drawn by itself.
   if (style.backgroundMode === 'none') return { fill: PLAIN_LABEL_BACKGROUND, ink: INK };
   if (style.backgroundMode !== 'color' || !style.backgroundColor) return { fill: null, ink: INK };
   const color = style.backgroundColor.toLowerCase();
